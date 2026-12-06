@@ -31,7 +31,7 @@ def test_existing_db_permissions_are_tightened() -> None:
 
 def test_migrations_create_all_tables_and_are_idempotent() -> None:
     conn = db.connect(config.db_path())
-    assert db.schema_version(conn) == db.LATEST_VERSION == 18
+    assert db.schema_version(conn) == db.LATEST_VERSION == 20
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     assert tables >= {
         "schema_version",
@@ -51,7 +51,8 @@ def test_migrations_create_all_tables_and_are_idempotent() -> None:
         "board_notices",
         "push_subscriptions",
         "notify_sent",
-        "memory_notes",
+        "memory_facts",
+        "chat_threads",
         "chat_usage",
         "diet_people",
         "meal_plan",
@@ -70,8 +71,8 @@ def test_migrations_create_all_tables_and_are_idempotent() -> None:
     }
     conn.close()
     conn = db.connect(config.db_path())
-    assert db.migrate(conn) == 18
-    assert conn.execute("SELECT COUNT(*) FROM schema_version").fetchone()[0] == 18
+    assert db.migrate(conn) == 20
+    assert conn.execute("SELECT COUNT(*) FROM schema_version").fetchone()[0] == 20
 
 
 def test_salt_is_private_and_stable() -> None:
@@ -239,3 +240,45 @@ def test_people_store(monkeypatch: pytest.MonkeyPatch) -> None:
     assert all(len(h) == 64 for h in sources)
     assert [tuple(r)[:4] for r in people.all()] == [("ana", "Ana", 2, 2)]
     conn.close()
+
+
+def test_migration_v20_turns_notes_into_house_facts(monkeypatch: pytest.MonkeyPatch) -> None:
+    real = db._migrations()
+    with monkeypatch.context() as m:
+        m.setattr(db, "_migrations", lambda: [x for x in real if x[0] <= 19])
+        conn = db.connect(config.db_path())
+    assert db.schema_version(conn) == 19
+    conn.executescript(
+        "INSERT INTO memory_notes (text, created_at, created_by) VALUES "
+        "('A Bia recebe dia 5', '2026-11-01T00:00:00+00:00', 'ana'),"
+        "('Compania é o mercado do bairro', '2026-11-02T00:00:00+00:00', NULL);"
+        "INSERT INTO chat_threads (id, user, title, created_at, updated_at) "
+        "VALUES ('t1', 'ana', 'Oi', 'x', 'x');"
+        "INSERT INTO chat_messages (thread, role, text, created_at) "
+        "VALUES ('t1', 'me', 'quanto gastei com farmácia', 'x');"
+        "INSERT INTO chat_usage (at, user, ok) VALUES ('x', 'ana', 1);"
+    )
+    conn.commit()
+    conn.close()
+
+    conn = db.connect(config.db_path())
+    assert db.schema_version(conn) == 20
+    rows = conn.execute(
+        "SELECT text, scope, person, source, created_by FROM memory_facts ORDER BY id"
+    ).fetchall()
+    assert [tuple(r) for r in rows] == [
+        ("A Bia recebe dia 5", "casa", None, "migrado", "ana"),
+        ("Compania é o mercado do bairro", "casa", None, "migrado", None),
+    ]
+    hit = conn.execute(
+        "SELECT rowid FROM memory_facts_fts WHERE memory_facts_fts MATCH 'mercado'"
+    ).fetchall()
+    assert len(hit) == 1
+    t = conn.execute(
+        "SELECT session_id, summary, extracted_upto, long FROM chat_threads"
+    ).fetchone()
+    assert tuple(t) == ("t1", None, 0, 0)
+    assert conn.execute("SELECT rowid FROM chat_fts WHERE chat_fts MATCH 'farmacia'").fetchall()
+    assert conn.execute("SELECT kind FROM chat_usage").fetchone()[0] == "chat"
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    assert "memory_notes" not in tables and "memory_fts" not in tables

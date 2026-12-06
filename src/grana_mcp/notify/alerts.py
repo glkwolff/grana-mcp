@@ -48,6 +48,7 @@ class Alert:
     cents: int = 0
     label: str = ""
     to: tuple[str, ...] = ()  # only these web users' phones (lowercase); empty = everyone
+    speech: str = ""  # also spoken by the house's Alexa (water reminders the person opted into)
 
 
 @dataclass
@@ -395,7 +396,15 @@ def water_alerts(conn: sqlite3.Connection, now: datetime) -> list[Alert]:
     from grana_mcp.kitchen import water
 
     return [
-        Alert(r.key, r.title, r.body, url="/#agua", tag=f"water:{r.person_id}", to=r.to)
+        Alert(
+            r.key,
+            r.title,
+            r.body,
+            url="/#agua",
+            tag=f"water:{r.person_id}",
+            to=r.to,
+            speech=r.speech,
+        )
         for r in water.due(conn, now)
     ]
 

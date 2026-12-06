@@ -7,7 +7,7 @@ import itertools
 import json
 import sqlite3
 from collections.abc import Iterator
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -71,6 +71,10 @@ def conn() -> Iterator[sqlite3.Connection]:
         "('card', 'item-b', 'credit_card', 'Cartao Sintetico', '****0002');"
         "INSERT INTO household_docs (doc_hash, profile_id) VALUES ('hash-casa', 'bia');"
     )
+    # consent is checked against the real clock: expiring ~2 weeks from whenever tests run
+    soon = (datetime.now(UTC) + timedelta(days=15)).isoformat(timespec="seconds")
+    c.execute("UPDATE items SET consent_expires_at = ? WHERE id = 'item-a'", (soon,))
+    c.commit()
     yield c
     c.close()
 
@@ -397,6 +401,7 @@ def test_mcp_registration(conn: sqlite3.Connection) -> None:
         "remember",
         "forget",
         "recall",
+        "search_chats",
         *KITCHEN_TOOLS,
     }
     assert not any("sync" in n for n in names)

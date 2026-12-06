@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import date
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
@@ -218,7 +218,7 @@ def test_meals_without_ingredients_and_items_at_home(conn: sqlite3.Connection) -
     meals = [
         {"day": 4, "meal": "jantar", "title": "Delivery", "ingredients": []},
         {"day": 5, "meal": "jantar", "title": "Sobras"},
-        {**MEALS[0], "ingredients": [*MEALS[0]["ingredients"], tilapia]},
+        {**MEALS[0], "ingredients": [*cast(list[Any], MEALS[0]["ingredients"]), tilapia]},
     ]
     assert k.set_meal_plan(meals)["ok"]
     items = {i["item"] for i in k.shopping_list()["items"]}
@@ -459,7 +459,7 @@ def test_menor_preco_retries_dropped_connections(monkeypatch: pytest.MonkeyPatch
     calls.clear()
 
     def always(request: httpx.Request) -> httpx.Response:
-        calls.append(1)
+        calls.append("x")
         raise httpx.ConnectTimeout("dropped", request=request)
 
     mp = prices.MenorPreco(httpx.Client(transport=httpx.MockTransport(always)))
@@ -750,11 +750,12 @@ def test_food_diary_streaks_and_weekly_score(conn: sqlite3.Connection) -> None:
 
     assert "Apagado: pão com ovo" in k.delete_meal(out["id"])["summary"]
     assert k.food_diary()["intake"][0]["kcal"] == 0
+    bad: Callable[[], object]
     for bad in (
         lambda: k.delete_meal(out["id"]),
         lambda: k.log_meal("ceia", "x", 100),
         lambda: k.log_meal("jantar", "x", 9000),
-        lambda: k.log_meal("jantar", "x", "muito"),
+        lambda: k.log_meal("jantar", "x", cast(float, "muito")),
         lambda: k.log_meal("jantar", "x", 100, protein_g=900),
         lambda: k.log_meal("jantar", "  ", 100),
         lambda: k.log_meal("jantar", "x", 100, day="2026-11-01"),  # too far back

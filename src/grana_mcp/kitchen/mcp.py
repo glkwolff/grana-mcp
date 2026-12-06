@@ -357,7 +357,8 @@ def register(server: MCPServer, k: KitchenTools) -> None:
         "Sem meta não há lembrete. reminders true/false liga/desliga as notificações no "
         "celular DELA; start_hour/end_hour (0-24) e every_min (30-480): o lembrete só sai "
         "nesse horário, quando ela está abaixo da meta e sem registrar água há every_min "
-        "minutos. Mande só o que mudar." + NOTE,
+        "minutos. alexa true/false: o mesmo lembrete também é falado em voz alta pela "
+        "Alexa da casa (todo mundo ouve; exige reminders ligado). Mande só o que mudar." + NOTE,
     )
     def set_water_goal(
         person: str | None = None,
@@ -366,7 +367,8 @@ def register(server: MCPServer, k: KitchenTools) -> None:
         start_hour: int | None = None,
         end_hour: int | None = None,
         every_min: int | None = None,
+        alexa: bool | None = None,
     ) -> dict[str, Any]:
         return _safe(
-            lambda: k.set_water(person, goal_ml, reminders, start_hour, end_hour, every_min)
+            lambda: k.set_water(person, goal_ml, reminders, start_hour, end_hour, every_min, alexa)
         )

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import httpx
 
-from grana_mcp.notify import alerts, push
+from grana_mcp.notify import alerts, alexa, push
 from grana_mcp.providers.pluggy import SAO_PAULO as TZ
 from grana_mcp.store.db import now_utc
 
@@ -78,6 +78,11 @@ def make_deliver(
                 log.warning("push service answered %s for subscription %s", status, sub["id"])
                 bad += 1
         conn.commit()
+        if alert.speech and alexa.ready():
+            if alexa.announce(client, alert.speech):
+                ok += 1
+            else:
+                bad += 1
         return ok, bad
 
     return deliver

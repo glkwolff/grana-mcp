@@ -206,6 +206,18 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .note-text { grid-column: 1; overflow-wrap: anywhere; }
 .notes .muted { grid-column: 1; }
 .note-del { grid-column: 2; grid-row: 1 / span 2; align-self: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--muted); font-size: 18px; line-height: 1; }
+.fact-lead { margin: -4px 0 12px; }
+.fact-group + .fact-group { margin-top: 14px; }
+.fact-title { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+.fact-text { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: text; }
+.fact-actions { grid-column: 2; grid-row: 1 / span 2; align-self: center; display: flex; gap: 6px; }
+.fact-actions .note-del { grid-column: auto; grid-row: auto; }
+.note-pin { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: none; font-size: 14px; line-height: 1; filter: grayscale(1); opacity: .45; }
+.note-pin.on { filter: none; opacity: 1; border-color: var(--ink); }
+.fact.editing { display: block; }
+.fact.editing .note-add { margin-top: 0; }
+.note-add select { padding: 9px 8px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg); color: var(--ink); font: inherit; font-size: 15px; }
+.link.small { font-size: inherit; padding: 0; }
 .note-add { display: flex; gap: 8px; margin-top: 10px; }
 .note-add input { flex: 1; min-width: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg); color: var(--ink); font: inherit; font-size: 15px; }
 .notify .primary { width: 100%; margin-top: 12px; }

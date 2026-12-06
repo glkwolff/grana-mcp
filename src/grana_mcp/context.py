@@ -3,7 +3,8 @@
 Everything here is computed from the local SQLite (no model involved) and kept
 short (~1k tokens): month to date vs. the usual, typical spending per category,
 budgets, goals, subscriptions, open card bills, a few habits derived from the
-data and the notes the household told the assistant (``memory``).
+data, and what the memory holds for whoever is asking (``memory_lines``): their own
+facts, the house's and the summaries of their last conversations, within a budget.
 
 Values are rounded to whole reais; exact figures come from the tools. Merchant
 names are third-party text: sanitized, truncated and listed as data.
@@ -29,6 +30,8 @@ EATING_OUT = ("Delivery", "Restaurantes")
 MAX_CATEGORIES = 12
 MAX_RECURRING = 8
 LABEL = 28
+MEMORY_BUDGET = 3200  # characters (~800 tokens) for facts and conversation summaries
+RECENT_CHATS = 4
 
 
 def r(cents: int) -> str:
@@ -242,7 +245,62 @@ def kitchen_lines(status: dict[str, Any]) -> list[str]:
     return lines
 
 
-def build(conn: sqlite3.Connection, today: date, cards: list[dict[str, Any]]) -> str:
+def _recent_chats(conn: sqlite3.Connection, viewer: str) -> list[str]:
+    try:
+        rows = conn.execute(
+            "SELECT title, summary, updated_at FROM chat_threads WHERE user = ? "
+            "AND summary IS NOT NULL ORDER BY updated_at DESC LIMIT ?",
+            (viewer, RECENT_CHATS),
+        ).fetchall()
+    except sqlite3.Error:
+        return []
+    return [
+        f"- {str(r[2])[8:10]}/{str(r[2])[5:7]} {sanitize_text(str(r[0]), 60)}: "
+        f"{sanitize_text(str(r[1]), 200)}"
+        for r in rows
+    ]
+
+
+def memory_lines(
+    conn: sqlite3.Connection, viewer: str | None, budget: int = MEMORY_BUDGET
+) -> list[str]:
+    """The memory for ``viewer``: pinned facts always, then how they like their answers,
+    then the most recently used or changed, until ``budget`` characters; the rest is
+    left to recall. Their last conversations get up to a fifth of the budget."""
+    facts = memory.active(conn, viewer)
+    chats = _recent_chats(conn, viewer) if viewer else []
+    while chats and sum(len(c) + 1 for c in chats) > budget // 5:
+        chats.pop()
+    budget -= sum(len(c) + 1 for c in chats)
+
+    def recency(f: sqlite3.Row) -> str:
+        return max(str(f["last_used_at"] or ""), str(f["updated_at"]))
+
+    ranked = sorted(facts, key=recency, reverse=True)
+    ranked.sort(key=lambda f: (not f["pinned"], f["kind"] != "resposta"))
+    chosen, used = [], 0
+    for f in ranked:
+        line = f"- [{f['id']}] {f['text']}"
+        if f["pinned"] or used + len(line) + 1 <= budget:
+            chosen.append((f, line))
+            used += len(line) + 1
+    out: list[str] = []
+    mine = [line for f, line in chosen if f["scope"] == "pessoa"]
+    house = [line for f, line in chosen if f["scope"] == "casa"]
+    if mine:
+        out += [f"Sobre {viewer} (só no chat de {viewer}):", *mine]
+    if house:
+        out += ["Da casa (memória):", *house]
+    if len(chosen) < len(facts):
+        out.append(f"Mais {len(facts) - len(chosen)} fato(s) na memória: use recall.")
+    if chats:
+        out += [f"Conversas recentes de {viewer} (search_chats acha as antigas):", *chats]
+    return out
+
+
+def build(
+    conn: sqlite3.Connection, today: date, cards: list[dict[str, Any]], viewer: str | None = None
+) -> str:
     last = conn.execute("SELECT MAX(finished_at) FROM sync_runs WHERE status = 'ok'").fetchone()[0]
     head = f"Retrato da casa em {today.strftime('%d/%m/%Y')}" + (
         f" (último sync {str(last)[:16].replace('T', ' ')} UTC)" if last else ""
@@ -254,11 +312,8 @@ def build(conn: sqlite3.Connection, today: date, cards: list[dict[str, Any]]) ->
         _recurring(conn, today),
         _cards(cards),
         _habits(conn, today),
+        memory_lines(conn, viewer),
     ]
     body = [line for sec in sections for line in sec]
-    notes = memory.list_notes(conn)
-    if notes:
-        body.append("O que a casa contou (memória):")
-        body += [f"- [{n['id']}] {n['text']}" for n in notes[: memory.MAX_IN_CONTEXT]]
     body.append("Valores arredondados; use as ferramentas para valores exatos e lançamentos.")
     return head + "\n" + "\n".join(body)
