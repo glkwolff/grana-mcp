@@ -9,6 +9,9 @@ Exec=grana-mcp notify run
 Volume=%h/grana/config:/data/config:ro
 Volume=%h/grana/data:/data/data
 Secret=grana-vapid,type=env,target=GRANA_VAPID_PRIVATE_KEY
+# Opcional: lembrete de água falado pela Alexa (Voice Monkey). Só depois de criar o segredo.
+#Secret=grana-voicemonkey,type=env,target=GRANA_VOICEMONKEY_TOKEN
+#Environment=GRANA_ALEXA_DEVICE=ALEXA_DEVICE
 NoNewPrivileges=true
 DropCapability=ALL
 ReadOnly=true

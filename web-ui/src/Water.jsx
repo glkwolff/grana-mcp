@@ -103,6 +103,13 @@ export function WaterToday({ water, onAsk, onUnauthorized }) {
               </select>
             </div>
           )}
+          {me.reminders && (
+            <label class="row">
+              <input type="checkbox" checked={me.alexa} disabled={busy}
+                onChange={(e) => send({ settings: { alexa: e.currentTarget.checked } }, (d) => d.summary)} />
+              <span>Falar também na Alexa <span class="muted small">(em voz alta, a casa toda ouve)</span></span>
+            </label>
+          )}
           <p class="muted small">
             {me.goal_ml ? <>Meta de {liters(me.goal_ml)}, combinada no chat. </> : "Os lembretes usam a meta: combine-a primeiro. "}
             <button class="link small" onClick={() => onAsk?.(me.goal_ml ? "Quero rever minha meta de água" : "Quero combinar minha meta de água diária")}>

@@ -530,17 +530,20 @@ class KitchenTools:
         start_hour: Any = None,
         end_hour: Any = None,
         every_min: Any = None,
+        alexa: bool | None = None,
     ) -> dict[str, Any]:
         who = self._who(person)
         with self._conn() as conn:
             pid = water.configure(
-                conn, who, self.actor(), goal_ml, reminders, start_hour, end_hour, every_min
+                conn, who, self.actor(), goal_ml, reminders, start_hour, end_hour, every_min, alexa
             )
             mine = next(p for p in water.status(conn, self.today(), pid) if p["me"])
         out = self.water_today()
         rem = (
             f"lembretes a cada {mine['every_min']} min, das {mine['start_hour']}h às "
-            f"{mine['end_hour']}h (só quando estiver atrás e sem beber água há esse tempo)"
+            f"{mine['end_hour']}h"
+            + (" no celular e em voz alta na Alexa" if mine["alexa"] else " no celular")
+            + " (só quando estiver atrás e sem beber água há esse tempo)"
             if mine["reminders"]
             else "sem lembretes"
         )

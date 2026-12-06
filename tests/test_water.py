@@ -3,6 +3,7 @@ when they are behind and haven't drunk for a while."""
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Iterator
 from datetime import date, datetime
@@ -183,3 +184,46 @@ def test_water_route(conn: sqlite3.Connection, tmp_path: object) -> None:
     assert client.get("/api/water").status_code == 401
     board = client.get("/api/board", headers=h)
     assert board.status_code in (200, 503)
+
+
+def test_alexa_speaks_the_reminder_when_the_person_turned_it_on(
+    conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from grana_mcp.notify import alexa
+
+    k = kitchen()
+    with pytest.raises(store.KitchenError, match="ligue os lembretes"):
+        k.set_water(goal_ml=2000, alexa=True)
+    k.set_water(goal_ml=2000, reminders=True)
+    (quiet,) = water.due(conn, at(10))
+    assert quiet.speech == ""  # phone only
+    out = k.set_water(alexa=True)
+    assert "em voz alta na Alexa" in out["summary"]
+    (r,) = water.due(conn, at(10))
+    assert r.speech == "Ana, hora de beber água! Faltam 2 litros para a sua meta de hoje."
+    assert water.spoken(1700) == "1,7 litros" and water.spoken(1000) == "1 litro"
+    assert water.spoken(300) == "300 mililitros"
+
+    push.setup()
+    alerts._mark(conn, [alerts.BOOTSTRAP_KEY])
+    monkeypatch.setenv(alexa.ENV_TOKEN, "tok-sintetico")
+    monkeypatch.setenv(alexa.ENV_DEVICE, "echo-sala")
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(200, json={"success": True, "data": "OK"})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        result = alerts.run(conn, at(10), [], service.make_deliver(conn, client))
+    assert result.deliveries == 1  # no phone subscribed: only the Alexa
+    (call,) = [c for c in calls if c.url.host == "api-v3.voicemonkey.io"]
+    assert call.headers["authorization"] == "Bearer tok-sintetico"
+    body = json.loads(call.content)
+    assert body == {"device": ["echo-sala"], "speech": r.speech, "language": "pt-BR"}
+
+    # Quiet hours: nothing is said at night.
+    k.set_water(end_hour=24)
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        night = alerts.run(conn, at(23), [], service.make_deliver(conn, client))
+    assert night.sent == [] and len(calls) == 1

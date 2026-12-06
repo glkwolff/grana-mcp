@@ -11,6 +11,7 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from html import escape
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -24,13 +25,21 @@ AUTO_MIN, AUTO_MAX = 1500, 4000
 MAX_SIP = 3000
 WEIGHT_DAYS = 120
 BEHIND_ML = 250  # "behind the pace" only from this much
-DEFAULTS = {"reminders": 0, "start_hour": 8, "end_hour": 22, "every_min": 120}
+DEFAULTS = {"reminders": 0, "start_hour": 8, "end_hour": 22, "every_min": 120, "alexa": 0}
 
 
 def liters(ml: int) -> str:
     return (
         f"{ml} ml" if ml < 1000 else f"{ml / 1000:.1f}".replace(".", ",").replace(",0", "") + " L"
     )
+
+
+def spoken(ml: int) -> str:
+    """For the Alexa voice: '1,7 litros', '300 mililitros'."""
+    if ml < 1000:
+        return f"{ml} mililitros"
+    n = f"{ml / 1000:.1f}".replace(".", ",").replace(",0", "")
+    return f"{n} litro" + ("" if n == "1" else "s")
 
 
 def _settings(conn: sqlite3.Connection) -> dict[str, sqlite3.Row]:
@@ -96,6 +105,7 @@ def status(conn: sqlite3.Connection, today: date, me: str | None = None) -> list
                 "start_hour": cfg["start_hour"],
                 "end_hour": cfg["end_hour"],
                 "every_min": cfg["every_min"],
+                "alexa": bool(cfg["alexa"]),
             }
         )
     return out
@@ -141,6 +151,7 @@ def configure(
     start_hour: Any = None,
     end_hour: Any = None,
     every_min: Any = None,
+    alexa: bool | None = None,
 ) -> str:
     """Change only what was given (the goal as agreed in the chat)."""
     pid = store.person_id(conn, who)
@@ -161,6 +172,10 @@ def configure(
         vals["goal_ml"] = num(goal_ml, 500, 8000, "meta (ml)")
     if reminders is not None:
         vals["reminders"] = 1 if reminders else 0
+    if alexa is not None:
+        vals["alexa"] = 1 if alexa else 0
+    if alexa and not vals["reminders"]:
+        raise KitchenError("a Alexa fala o lembrete: ligue os lembretes primeiro")
     if vals["reminders"] and not vals["goal_ml"]:
         raise KitchenError("primeiro combinem a meta de água no chat; o lembrete usa a meta")
     if start_hour is not None:
@@ -173,10 +188,10 @@ def configure(
         raise KitchenError("a hora de parar precisa ser depois da de começar")
     conn.execute(
         "INSERT INTO water_settings (person_id, goal_ml, reminders, start_hour, end_hour, "
-        "every_min, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+        "every_min, alexa, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
         "ON CONFLICT (person_id) DO UPDATE SET goal_ml = excluded.goal_ml, "
         "reminders = excluded.reminders, start_hour = excluded.start_hour, "
-        "end_hour = excluded.end_hour, every_min = excluded.every_min, "
+        "end_hour = excluded.end_hour, every_min = excluded.every_min, alexa = excluded.alexa, "
         "updated_at = excluded.updated_at, updated_by = excluded.updated_by",
         (
             pid,
@@ -185,6 +200,7 @@ def configure(
             vals["start_hour"],
             vals["end_hour"],
             vals["every_min"],
+            vals["alexa"],
             now_utc(),
             by,
         ),
@@ -200,6 +216,7 @@ class Reminder:
     title: str
     body: str
     to: tuple[str, ...]  # web users who are this person (their phones only)
+    speech: str = ""  # also said out loud by the house's Alexa (when the person turned it on)
 
 
 def due(conn: sqlite3.Connection, now: datetime) -> list[Reminder]:
@@ -241,6 +258,13 @@ def due(conn: sqlite3.Connection, now: datetime) -> list[Reminder]:
             body += f" Uns {liters(round((pace - drunk) / 50) * 50)} atrás do ritmo."
         body += " Bora um copo? Toque para anotar."
         name = names[pid]
+        first = escape(name.split()[0])  # Alexa reads the text as SSML
+        speech = (
+            f"{first}, hora de beber água! Faltam {spoken(ml_goal - int(drunk))} "
+            "para a sua meta de hoje."
+            if row["alexa"]
+            else ""
+        )
         out.append(
             Reminder(
                 key=f"water:{pid}:{today.isoformat()}:{int(elapsed // every)}",
@@ -248,6 +272,7 @@ def due(conn: sqlite3.Connection, now: datetime) -> list[Reminder]:
                 title=f"💧 Água, {name.split()[0]}",
                 body=body,
                 to=(pid, name.lower()),
+                speech=speech,
             )
         )
     return out

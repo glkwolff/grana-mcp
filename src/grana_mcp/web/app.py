@@ -418,6 +418,7 @@ def create_app(
                         cfg.get("start_hour"),
                         cfg.get("end_hour"),
                         cfg.get("every_min"),
+                        cfg.get("alexa") if isinstance(cfg.get("alexa"), bool) else None,
                     )
                 else:
                     data = await asyncio.to_thread(k.log_water, body.get("ml"))

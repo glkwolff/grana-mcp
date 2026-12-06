@@ -957,6 +957,30 @@ def notify_test(
         raise typer.Exit(1)
 
 
+@notify_app.command("alexa")
+def notify_alexa(
+    text: Annotated[str, typer.Argument(help="O que a Alexa vai falar.")] = (
+        "Oi! Aqui é o grana. Os lembretes de água vão sair assim."
+    ),
+) -> None:
+    """Faz a Alexa da casa falar um teste (Voice Monkey: GRANA_VOICEMONKEY_TOKEN e
+    GRANA_ALEXA_DEVICE)."""
+    import httpx
+
+    from grana_mcp.notify import alexa
+
+    if not alexa.ready():
+        typer.echo(
+            f"Falta configurar: {alexa.ENV_TOKEN} (ou keyring) e {alexa.ENV_DEVICE}.", err=True
+        )
+        raise typer.Exit(1)
+    with httpx.Client() as client:
+        ok = alexa.announce(client, text)
+    typer.echo("A Alexa recebeu." if ok else "O Voice Monkey recusou (veja o log).")
+    if not ok:
+        raise typer.Exit(1)
+
+
 @notify_app.command("list")
 def notify_list() -> None:
     """Celulares inscritos para receber notificações."""
