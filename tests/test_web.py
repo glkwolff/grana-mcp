@@ -29,6 +29,14 @@ def out(e): print(json.dumps(e), flush=True)
 if "--json-schema" in args:  # a food photo: one stream-json user message on stdin
     assert "--no-session-persistence" in args and "--mcp-config" not in args
     content = json.loads(sys.stdin.readline())["message"]["content"]
+    if content[0]["type"] == "text" and "<mensagens_da_pessoa>" in content[0]["text"]:
+        if "quebra" in content[0]["text"]:
+            sys.exit(0)
+        said = content[0]["text"].split("<mensagens_da_pessoa>")[1].split("</")[0]
+        out({{"type": "result", "subtype": "success", "is_error": False, "result": "",
+             "structured_output": {{"summary": "Falou de: " + said.strip()[2:60]}},
+             "usage": {{"input_tokens": 200}}}})
+        sys.exit(0)
     if content[0]["type"] == "text":  # receipt products to categorize
         listing = content[0]["text"].split("<produtos>")[1].split("</produtos>")[0]
         cats = {{"ARROZ": "mercearia", "TOMATE": "hortifruti", "CEBOLA": "mercearia"}}
@@ -60,6 +68,13 @@ if msg == "falha":
     sys.exit(0)
 if msg == "mudo":
     sys.exit(0)
+if "--resume" in args and "sessao-quebrada" in msg:
+    out({{"type": "result", "subtype": "error_during_execution", "is_error": True}})
+    sys.exit(0)
+with open(__file__ + ".log", "a") as log:
+    log.write(json.dumps({{"msg": msg, "resume": "--resume" in args,
+                          "session": args[args.index("--resume" if "--resume" in args
+                                                     else "--session-id") + 1]}}) + "\n")
 if msg == "devagar":
     import time
     time.sleep(0.5)
@@ -70,8 +85,9 @@ out({{"type": "stream_event", "event": {{"type": "content_block_delta",
 out({{"type": "stream_event", "event": {{"type": "content_block_delta",
      "delta": {{"type": "text_delta", "text": "R$ 10"}}}}}})
 resumed = "--resume" in args
+big = 500000 if msg.startswith("conversa enorme") else 9000
 out({{"type": "result", "subtype": "success", "is_error": False, "num_turns": 2,
-     "duration_ms": 1500, "usage": {{"input_tokens": 12, "cache_read_input_tokens": 9000,
+     "duration_ms": 1500, "usage": {{"input_tokens": 12, "cache_read_input_tokens": big,
      "cache_creation_input_tokens": 300, "output_tokens": 80}},
      "result": "Gasto: R$ 10" + (" (resume)" if resumed else "")}})
 """
@@ -239,6 +255,111 @@ def test_chat_streams_and_resumes(client: TestClient) -> None:
     assert client.post(f"/api/chats/{tid}/delete", headers=bia).status_code == 404
     assert client.post(f"/api/chats/{tid}/delete", headers=h).json() == {"ok": True}
     assert client.get(f"/api/chats/{tid}", headers=h).status_code == 404
+
+
+def _log(fake: Path) -> list[dict[str, Any]]:
+    path = Path(str(fake) + ".log")
+    return [json.loads(x) for x in path.read_text().splitlines()] if path.exists() else []
+
+
+def test_summaries_search_and_long_conversations(
+    client: TestClient, fake_claude: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from grana_mcp import memory
+    from grana_mcp.server import GranaTools
+    from grana_mcp.web import history, summaries
+
+    h = {"Authorization": f"Bearer {auth.add_user('ana')}"}
+    hb = {"Authorization": f"Bearer {auth.add_user('bia')}"}
+    db.connect(config.db_path()).close()
+    first = events(client.post("/api/chat", json={"message": "gastos da farmácia"}, headers=h).text)
+    tid = first[0]["id"]
+    events(client.post("/api/chat", json={"message": "farmácia da Bia"}, headers=hb).text)
+    cfg = cr.RunnerConfig(claude_bin=str(fake_claude), workdir=tmp_path / "w2")
+    # nothing is quiet yet; then both are, and each gets its own summary (one call each)
+    assert asyncio.run(summaries.summarize_pending(cfg)) == 0
+    assert asyncio.run(summaries.summarize_pending(cfg, idle_s=0, busy=[tid])) == 1
+    assert asyncio.run(summaries.summarize_pending(cfg, idle_s=0)) == 1
+    assert asyncio.run(summaries.summarize_pending(cfg, idle_s=0)) == 0  # up to date
+    conn = db.connect(config.db_path())
+    row = history.get(conn, "ana", tid)
+    assert row["summary"] == "Falou de: gastos da farmácia" and row["extracted_upto"] > 0
+    kinds = dict(conn.execute("SELECT kind, COUNT(*) FROM chat_usage GROUP BY kind").fetchall())
+    assert kinds == {"chat": 2, "resumo": 2}
+    # the next conversation's snapshot lists Ana's summary, never Bia's
+    memory.add(conn, "Ana não gosta de coentro", scope="pessoa", person="ana")
+    snap = app_module._snapshot("ana")
+    assert "Falou de: gastos da farmácia" in snap and "coentro" in snap
+    assert "farmácia da Bia" not in snap and "coentro" not in app_module._snapshot("bia")
+    # search_chats: only the asker's conversations
+    monkeypatch.setenv("GRANA_ACTOR", "ana")
+    found = GranaTools(config.db_path()).search_chats("farmacia")["conversations"]
+    assert [c["title"] for c in found] == ["gastos da farmácia"]
+    assert found[0]["summary"] == "Falou de: gastos da farmácia" and found[0]["snippet"]
+    monkeypatch.delenv("GRANA_ACTOR")
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    with pytest.raises(ToolError):
+        GranaTools(config.db_path()).search_chats("farmacia")
+    # a huge turn marks the conversation long; the next one moves to a new session with a
+    # bridge (summary + last messages), same thread for the person
+    events(client.post("/api/chat", json={"message": "conversa enorme", "thread": tid},
+                       headers=h).text)  # fmt: skip
+    assert history.get(conn, "ana", tid)["long"] == 1
+    after = events(client.post("/api/chat", json={"message": "e o mês?", "thread": tid},
+                               headers=h).text)  # fmt: skip
+    assert after[-1]["result"] == "Gasto: R$ 10"  # not resumed: a fresh session
+    last = _log(fake_claude)[-1]
+    assert not last["resume"] and last["session"] != tid
+    assert last["msg"].startswith("<conversa_anterior>") and "Resumo: Falou de:" in last["msg"]
+    assert last["msg"].endswith("e o mês?") and "Pessoa: conversa enorme" in last["msg"]
+    row = history.get(conn, "ana", tid)
+    assert row["long"] == 0 and row["session_id"] == last["session"] and row["started"] == 1
+    again = events(client.post("/api/chat", json={"message": "mais", "thread": tid},
+                               headers=h).text)  # fmt: skip
+    assert again[-1]["result"] == "Gasto: R$ 10 (resume)"
+    assert _log(fake_claude)[-1]["session"] == row["session_id"]
+    msgs = client.get(f"/api/chats/{tid}", headers=h).json()["messages"]
+    assert [m["text"] for m in msgs if m["role"] == "me"][-2:] == ["e o mês?", "mais"]
+    conn.close()
+
+
+def test_failed_resume_continues_in_a_new_session(client: TestClient, fake_claude: Path) -> None:
+    h = {"Authorization": f"Bearer {auth.add_user('ana')}"}
+    db.connect(config.db_path()).close()
+    tid = events(client.post("/api/chat", json={"message": "oi"}, headers=h).text)[0]["id"]
+    out = events(client.post("/api/chat", json={"message": "sessao-quebrada?", "thread": tid},
+                             headers=h).text)  # fmt: skip
+    assert out[-1]["type"] == "done" and out[-1]["result"] == "Gasto: R$ 10"
+    assert not any(e["type"] == "error" for e in out)
+    last = _log(fake_claude)[-1]
+    assert not last["resume"] and "Pessoa: oi" in last["msg"]
+    msgs = client.get(f"/api/chats/{tid}", headers=h).json()["messages"]
+    assert [m["role"] for m in msgs] == ["me", "bot", "me", "bot"] and not msgs[-1]["error"]
+
+
+def test_summary_call_failure_is_retried_later(fake_claude: Path, tmp_path: Path) -> None:
+    import asyncio
+
+    from grana_mcp.web import history, summaries
+
+    conn = db.connect(config.db_path())
+    tid = history.create(conn, "ana", "quebra tudo")
+    history.add(conn, tid, "me", "quebra tudo")
+    cfg = cr.RunnerConfig(claude_bin=str(fake_claude), workdir=tmp_path / "w")
+    assert asyncio.run(summaries.summarize_pending(cfg, idle_s=0)) == 1
+    assert history.get(conn, "ana", tid)["extracted_upto"] == 0  # not marked as read
+    assert asyncio.run(summaries.summarize_pending(cfg, idle_s=0)) == 0  # waits RETRY_S
+    summaries._failed.clear()
+    only_bot = history.create(conn, "ana", "x")
+    history.add(conn, only_bot, "bot", "resposta")
+    conn.execute("DELETE FROM chat_threads WHERE id = ?", (tid,))
+    conn.commit()
+    assert asyncio.run(summaries.summarize_pending(cfg, idle_s=0)) == 1
+    assert history.get(conn, "ana", only_bot)["extracted_upto"] > 0  # nothing to summarize
+    conn.close()
 
 
 def test_chat_errors(client: TestClient) -> None:
@@ -576,3 +697,32 @@ def test_csp_lets_the_phone_open_photos_it_picked(client: TestClient) -> None:
     csp = client.get("/").headers["Content-Security-Policy"]
     img = next(d for d in csp.split(";") if d.strip().startswith("img-src")).split()
     assert "blob:" in img and "*" not in img
+
+
+def test_summaries_loop_lives_with_the_app(
+    fake_claude: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from grana_mcp.web import summaries
+
+    calls: list[list[str]] = []
+
+    async def fake_pending(cfg: cr.RunnerConfig, busy: list[str] = ()) -> int:  # type: ignore[assignment]
+        calls.append(list(busy))
+        if len(calls) == 1:
+            raise RuntimeError("boom")  # the loop survives
+        return 0
+
+    monkeypatch.setattr(summaries, "EVERY_S", 0.01)
+    monkeypatch.setattr(summaries, "summarize_pending", fake_pending)
+    cfg = cr.RunnerConfig(claude_bin=str(fake_claude), workdir=tmp_path / "w")
+    with TestClient(create_app(cfg)) as c:
+        c.portal.call(asyncio.sleep, 0.1)  # type: ignore[union-attr]
+    assert len(calls) >= 2
+    assert not app_module.is_long({"input": 10, "turns": 1})
+    monkeypatch.setenv(app_module.LONG_CONTEXT_ENV, "x")
+    assert app_module.is_long({"cache_read": 200_000, "turns": 1})
+    monkeypatch.setenv(app_module.LONG_CONTEXT_ENV, "5")
+    assert app_module.is_long({"input": 10})
+    assert app_module.with_bridge("", "oi") == "oi"

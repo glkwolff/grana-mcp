@@ -853,7 +853,7 @@ def web_tailscale_list() -> None:
 
 @web_app.command("usage")
 def web_usage(days: Annotated[int, typer.Option(help="Últimos N dias.")] = 7) -> None:
-    """Tokens por pergunta no chat (médias por dia e pessoa; nunca o conteúdo)."""
+    """Tokens por chamada ao modelo (médias por dia, pessoa e tipo; nunca o conteúdo)."""
     from grana_mcp.web import usage
 
     with db_conn() as conn:
@@ -861,14 +861,15 @@ def web_usage(days: Annotated[int, typer.Option(help="Últimos N dias.")] = 7) -
     if not rows:
         typer.echo("Nenhuma pergunta registrada.")
         return
-    typer.echo("dia         pessoa     perguntas  ferramentas  novos  do cache  saída  seg")
+    typer.echo("dia         pessoa     tipo    chamadas  ferramentas  novos  do cache  saída  seg")
     for r in rows:
         typer.echo(
-            f"{r['day']}  {r['user']:<10} {r['questions']:>9}  {r['tools']:>11}  "
+            f"{r['day']}  {r['user']:<10} {r['kind']:<7} {r['questions']:>8}  {r['tools']:>11}  "
             f"{r['fresh']:>5}  {r['cached']:>8}  {r['output']:>5}  {r['seconds'] or 0:>3}"
         )
     typer.echo(
-        "Médias por pergunta. 'novos' = tokens lidos sem cache; 'do cache' saem mais barato."
+        "Médias por chamada. tipo: chat, foto (prato), nota (produtos), resumo (da conversa). "
+        "'novos' = tokens lidos sem cache; 'do cache' saem mais barato."
     )
 
 

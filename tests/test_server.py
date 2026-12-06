@@ -397,6 +397,7 @@ def test_mcp_registration(conn: sqlite3.Connection) -> None:
         "remember",
         "forget",
         "recall",
+        "search_chats",
         *KITCHEN_TOOLS,
     }
     assert not any("sync" in n for n in names)
