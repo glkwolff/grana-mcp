@@ -125,6 +125,9 @@ function App() {
     if (t === "insights" || t === "kitchen") setRefresh((r) => r + 1);
   };
   const unauthorized = () => logout("");
+  const openThread = (id) => getJSON(`/api/chats/${encodeURIComponent(id)}`)
+    .then((t) => { setThread(id); setMessages(fromHistory(t.messages, t.running)); go("chat"); })
+    .catch(() => {});
 
   return (
     <div class="shell">
@@ -144,7 +147,7 @@ function App() {
         <div class={tab === "board" && !detail ? "pane" : "pane hidden"}>
           <Board data={board} error={boardError} onAsk={askFromBoard}
             onOpenCategory={openCategory("this_month")} onMore={() => go("insights")} onKitchen={() => go("kitchen")} />
-          {board && <div class="board-tail"><Memory refresh={refresh} onUnauthorized={unauthorized} /><Notify /></div>}
+          {board && <div class="board-tail"><Memory refresh={refresh} onUnauthorized={unauthorized} onOpenThread={openThread} /><Notify /></div>}
         </div>
         {tab === "insights" && (
           <div class={detail ? "pane hidden" : "pane"}>
