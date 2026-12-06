@@ -6,6 +6,7 @@ import importlib.util
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location("memory_eval", ROOT / "scripts" / "memory_eval.py")
@@ -27,7 +28,7 @@ def test_duplicates() -> None:
 
 
 def test_score_and_summary() -> None:
-    sc = {
+    sc: dict[str, Any] = {
         "id": "x",
         "lembrar": [{"user": "ana", "kw": ["academia", "99"]}],
         "substituido": [{"user": "ana", "kw": ["academia", "120"]}],

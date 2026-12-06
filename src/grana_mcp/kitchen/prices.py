@@ -389,7 +389,7 @@ def refresh(
     if not geohash or fetch is None:
         return result
     start = time.monotonic()
-    now = datetime.now(UTC)
+    now = datetime.fromisoformat(now_utc())  # the same clock that stamps fetched_at
     for term in dict.fromkeys(terms):
         if not stale(conn, term, now):
             result.cached += 1

@@ -257,6 +257,14 @@ def test_chat_streams_and_resumes(client: TestClient) -> None:
     assert client.get(f"/api/chats/{tid}", headers=h).status_code == 404
 
 
+def _thread(conn: Any, user: str, tid: str) -> Any:
+    from grana_mcp.web import history
+
+    row = history.get(conn, user, tid)
+    assert row is not None
+    return row
+
+
 def _log(fake: Path) -> list[dict[str, Any]]:
     path = Path(str(fake) + ".log")
     return [json.loads(x) for x in path.read_text().splitlines()] if path.exists() else []
@@ -269,13 +277,13 @@ def test_summaries_search_and_long_conversations(
 
     from grana_mcp import memory
     from grana_mcp.server import GranaTools
-    from grana_mcp.web import history, summaries
+    from grana_mcp.web import summaries
 
     h = {"Authorization": f"Bearer {auth.add_user('ana')}"}
     hb = {"Authorization": f"Bearer {auth.add_user('bia')}"}
     db.connect(config.db_path()).close()
     first = events(client.post("/api/chat", json={"message": "gastos da farmácia"}, headers=h).text)
-    tid = first[0]["id"]
+    tid = str(first[0]["id"])
     events(client.post("/api/chat", json={"message": "farmácia da Bia"}, headers=hb).text)
     cfg = cr.RunnerConfig(claude_bin=str(fake_claude), workdir=tmp_path / "w2")
     # nothing is quiet yet; then both are, and each gets its own summary (one call each)
@@ -284,7 +292,7 @@ def test_summaries_search_and_long_conversations(
     assert asyncio.run(summaries.summarize_pending(cfg, idle_s=0)) == 1
     assert asyncio.run(summaries.summarize_pending(cfg, idle_s=0)) == 0  # up to date
     conn = db.connect(config.db_path())
-    row = history.get(conn, "ana", tid)
+    row = _thread(conn, "ana", tid)
     assert row["summary"] == "Falou de: gastos da farmácia" and row["extracted_upto"] > 0
     kinds = dict(conn.execute("SELECT kind, COUNT(*) FROM chat_usage GROUP BY kind").fetchall())
     assert kinds == {"chat": 2, "resumo": 2}
@@ -307,7 +315,7 @@ def test_summaries_search_and_long_conversations(
     # bridge (summary + last messages), same thread for the person
     events(client.post("/api/chat", json={"message": "conversa enorme", "thread": tid},
                        headers=h).text)  # fmt: skip
-    assert history.get(conn, "ana", tid)["long"] == 1
+    assert _thread(conn, "ana", tid)["long"] == 1
     after = events(client.post("/api/chat", json={"message": "e o mês?", "thread": tid},
                                headers=h).text)  # fmt: skip
     assert after[-1]["result"] == "Gasto: R$ 10"  # not resumed: a fresh session
@@ -315,7 +323,7 @@ def test_summaries_search_and_long_conversations(
     assert not last["resume"] and last["session"] != tid
     assert last["msg"].startswith("<conversa_anterior>") and "Resumo: Falou de:" in last["msg"]
     assert last["msg"].endswith("e o mês?") and "Pessoa: conversa enorme" in last["msg"]
-    row = history.get(conn, "ana", tid)
+    row = _thread(conn, "ana", tid)
     assert row["long"] == 0 and row["session_id"] == last["session"] and row["started"] == 1
     again = events(client.post("/api/chat", json={"message": "mais", "thread": tid},
                                headers=h).text)  # fmt: skip
@@ -329,7 +337,7 @@ def test_summaries_search_and_long_conversations(
 def test_failed_resume_continues_in_a_new_session(client: TestClient, fake_claude: Path) -> None:
     h = {"Authorization": f"Bearer {auth.add_user('ana')}"}
     db.connect(config.db_path()).close()
-    tid = events(client.post("/api/chat", json={"message": "oi"}, headers=h).text)[0]["id"]
+    tid = str(events(client.post("/api/chat", json={"message": "oi"}, headers=h).text)[0]["id"])
     out = events(client.post("/api/chat", json={"message": "sessao-quebrada?", "thread": tid},
                              headers=h).text)  # fmt: skip
     assert out[-1]["type"] == "done" and out[-1]["result"] == "Gasto: R$ 10"
@@ -350,7 +358,7 @@ def test_summary_call_failure_is_retried_later(fake_claude: Path, tmp_path: Path
     history.add(conn, tid, "me", "quebra tudo")
     cfg = cr.RunnerConfig(claude_bin=str(fake_claude), workdir=tmp_path / "w")
     assert asyncio.run(summaries.summarize_pending(cfg, idle_s=0)) == 1
-    assert history.get(conn, "ana", tid)["extracted_upto"] == 0  # not marked as read
+    assert _thread(conn, "ana", tid)["extracted_upto"] == 0  # not marked as read
     assert asyncio.run(summaries.summarize_pending(cfg, idle_s=0)) == 0  # waits RETRY_S
     summaries._failed.clear()
     only_bot = history.create(conn, "ana", "x")
@@ -358,7 +366,7 @@ def test_summary_call_failure_is_retried_later(fake_claude: Path, tmp_path: Path
     conn.execute("DELETE FROM chat_threads WHERE id = ?", (tid,))
     conn.commit()
     assert asyncio.run(summaries.summarize_pending(cfg, idle_s=0)) == 1
-    assert history.get(conn, "ana", only_bot)["extracted_upto"] > 0  # nothing to summarize
+    assert _thread(conn, "ana", only_bot)["extracted_upto"] > 0  # nothing to summarize
     conn.close()
 
 

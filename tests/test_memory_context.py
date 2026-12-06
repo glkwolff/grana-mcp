@@ -45,6 +45,13 @@ def tx(conn: sqlite3.Connection, day: str, cents: int, desc: str, category: str)
     conn.commit()
 
 
+def fact_row(conn: sqlite3.Connection, fid: int | None, viewer: str | None) -> sqlite3.Row:
+    assert fid is not None
+    row = memory.get(conn, fid, viewer)
+    assert row is not None
+    return row
+
+
 def tools() -> GranaTools:
     return GranaTools(config.db_path(), lambda: TODAY)
 
@@ -80,7 +87,7 @@ def test_facts_dedupe_search_and_privacy(conn: sqlite3.Connection) -> None:
     with pytest.raises(memory.MemoryError_):
         memory.add(conn, "escopo ruim", scope="vizinho")
     big, _ = memory.add(conn, "x" * 500)
-    assert len(memory.get(conn, big, None)["text"]) == memory.MAX_FACT
+    assert len(fact_row(conn, big, None)["text"]) == memory.MAX_FACT
     assert memory.delete(conn, a, "bia") and not memory.delete(conn, a, "bia")
     assert memory.search(conn, "salario", "ana") == []
 
@@ -92,7 +99,7 @@ def test_replacing_keeps_one_active_version(conn: sqlite3.Connection) -> None:
     assert new and new != old
     texts = [f["text"] for f in memory.active(conn, "ana")]
     assert texts == ["A academia custa 99 por mês"]
-    fact = memory.get(conn, new, "ana")
+    fact = fact_row(conn, new, "ana")
     assert fact["pinned"] and fact["kind"] == "financas"  # carried over
     assert memory.search(conn, "120", "ana") == []  # the old version is out of the search
     # same text, other kind: changed in place
@@ -102,10 +109,10 @@ def test_replacing_keeps_one_active_version(conn: sqlite3.Connection) -> None:
     assert memory.update(conn, new, "ana", "academia fica perto de casa") == other
     # moving to personal: belongs to whoever moved it
     mine = memory.update(conn, other, "bia", scope="pessoa")
-    assert memory.get(conn, mine, "bia")["person"] == "bia"
-    assert memory.get(conn, mine, "ana") is None
+    assert fact_row(conn, mine, "bia")["person"] == "bia"
+    assert mine is not None and memory.get(conn, mine, "ana") is None
     # deleting removes the whole history
-    assert memory.delete(conn, mine, "bia")
+    assert mine is not None and memory.delete(conn, mine, "bia")
     assert conn.execute("SELECT COUNT(*) FROM memory_facts").fetchone()[0] == 0
 
 
