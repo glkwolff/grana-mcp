@@ -6,7 +6,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, getJSON, Unauthorized } from "./api.js";
 import { Score } from "./Kitchen.jsx";
-import { FilmSet, LabelButtons, SetResult } from "./workout/Film.jsx";
+import { ExplainButton, FilmSet, LabelButtons, SetReport, SetResult } from "./workout/Film.jsx";
 
 async function post(path, body) {
   const res = await api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
@@ -28,6 +28,13 @@ export function Workout({ onAsk, onUnauthorized, refresh }) {
 
   const fail = (e) => (e instanceof Unauthorized ? onUnauthorized() : setError(e.message));
   useEffect(() => { getJSON("/api/workout").then(setData).catch(fail); }, [refresh]);
+  // While a written report is being made, check every few seconds.
+  const writing = data?.my_sets?.some((s) => s.report_state === "gerando");
+  useEffect(() => {
+    if (!writing) return undefined;
+    const id = setInterval(() => getJSON("/api/workout").then(setData).catch(() => {}), 4000);
+    return () => clearInterval(id);
+  }, [writing]);
 
   const mark = async (done) => {
     setError(""); setBusy(true);
@@ -61,7 +68,16 @@ export function Workout({ onAsk, onUnauthorized, refresh }) {
               {film && (
                 <FilmSet key={film.exercise} pose={data.pose} exercise={film.exercise} name={film.name} post={post}
                   filming={data.analyses?.[film.exercise]}
-                  calibrating={!data.clean_points} onDone={setData} onClose={() => setFilm(null)} />
+                  calibrating={!data.clean_points} onDone={setData} onClose={() => setFilm(null)}
+                  extra={(r) => {
+                    const s = data.my_sets.find((x) => x.id === r.id);
+                    return s && (
+                      <>
+                        <SetReport set={s} busy={busy} onReport={(id) => setAction("report", { id })} />
+                        <ExplainButton set={s} onAsk={onAsk} />
+                      </>
+                    );
+                  }} />
               )}
               {me.done_today ? (
                 <p class="empty-hint">Treino de hoje feito ✓ {" "}
@@ -117,6 +133,8 @@ export function Workout({ onAsk, onUnauthorized, refresh }) {
                   <>
                     <SetResult set={s} calibrating={!data.clean_points} />
                     <LabelButtons set={s} busy={busy} onLabel={(id, label) => setAction("label", { id, label })} />
+                    <SetReport set={s} busy={busy} onReport={(id) => setAction("report", { id })} />
+                    <ExplainButton set={s} onAsk={onAsk} />
                     <button class="link danger" disabled={busy} onClick={() => setAction("delete", { id: s.id })}>apagar esta série</button>
                   </>
                 )}

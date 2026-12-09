@@ -258,7 +258,13 @@ export function Chat({ messages, setMessages, thread, setThread, pending, onDone
   }
 
   useEffect(() => {
-    if (pending) { ask(pending.text); }
+    if (pending?.draft) {
+      setText(pending.text.slice(0, 2000));
+      requestAnimationFrame(() => {
+        const box = document.querySelector("form.ask textarea");
+        if (box) { box.style.height = `${Math.min(box.scrollHeight, 140)}px`; box.focus(); }
+      });
+    } else if (pending) ask(pending.text);
   }, [pending]);
 
   /** Poll the saved thread until the server finishes, then show its last answer. */

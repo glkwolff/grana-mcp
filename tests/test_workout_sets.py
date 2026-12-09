@@ -292,3 +292,13 @@ def test_the_chart_series_is_returned_but_never_stored(conn: sqlite3.Connection)
             text = json.dumps(line, default=str)
             assert not any(p in text for p in probes), table
     assert not any(p in dump for p in probes)
+
+
+def test_phases_are_stored_with_each_rep(conn: sqlite3.Connection) -> None:
+    out = wt().analyze_set(body())
+    stored = conn.execute(
+        "SELECT ascent_s, descent_s, ascent_deg FROM workout_rep WHERE set_id = ? ORDER BY n",
+        (out["id"],),
+    ).fetchall()
+    assert len(stored) == len(out["reps"]) and all(v is not None for row in stored for v in row)
+    assert out["reps"][0]["ascent_s"] == stored[0][0]

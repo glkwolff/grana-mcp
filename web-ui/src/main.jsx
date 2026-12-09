@@ -111,9 +111,11 @@ function App() {
 
   if (needLogin) return <Login onLogin={login} error={authError} />;
 
-  const askFromBoard = (q) => {
+  // draft: put the text in the chat box for the person to read and send (C3), instead of
+  // sending it right away.
+  const askFromBoard = (q, opts) => {
     if (detail) history.back();
-    setTab("chat"); setPending({ text: q, at: Date.now() });
+    setTab("chat"); setPending({ text: q, at: Date.now(), draft: Boolean(opts?.draft) });
   };
   const openCategory = (from) => (name) => {
     history.pushState({ cat: name }, "");

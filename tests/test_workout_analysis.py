@@ -209,3 +209,24 @@ def test_series_for_the_chart() -> None:
     assert all(a < b for a, b in zip(s["t_ms"], s["t_ms"][1:], strict=False))
     gaps = analysis.series([None, 10.0, None, 30.0], 10)
     assert gaps == {"t_ms": [100, 300], "angle": [10.0, 30.0]}
+
+
+def test_phases_split_a_rep() -> None:
+    # 1 frame per second; a phase runs from its first frame to the next phase's first frame.
+    # Base: 3 frames before lifting + 1 after lowering; lifting 1; top 2; lowering 3.
+    angle = [160, 160, 160, 120, 50, 50, 50, 90, 130, 160, 160]
+    p = analysis.phases([float(v) for v in angle], 0, 5, 10, 1)
+    assert (p["base_s"], p["ascent_s"], p["top_s"], p["descent_s"]) == (4, 1, 2, 3)
+    assert (p["ascent_deg"], p["descent_deg"]) == (110, 110)
+
+
+def test_phases_of_a_filmed_set() -> None:
+    out = run(Curl())
+    for r in out["reps"]:
+        total = r["base_s"] + r["ascent_s"] + r["top_s"] + r["descent_s"]
+        assert total == pytest.approx(r["end"] - r["start"], abs=0.15)
+        assert r["ascent_s"] == pytest.approx(r["descent_s"], abs=0.15)  # a symmetric wave
+        assert 100 < r["ascent_deg"] <= 125
+    # Phases are never a rule metric: they can't raise a flag.
+    metrics = {rule["metric"] for ex in rules.exercises().values() for rule in ex["rules"]}
+    assert not metrics & {"base_s", "ascent_s", "top_s", "descent_s", "ascent_deg", "descent_deg"}

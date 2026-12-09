@@ -163,3 +163,26 @@ def register(server: MCPServer, w: WorkoutTools) -> None:
     )
     def workout_week() -> dict[str, Any]:
         return _safe(w.workout_week)
+
+
+def register_report(server: MCPServer, w: WorkoutTools) -> None:
+    """The only tools of a set-report run (web app, when the person asks for the written
+    report of one of their own filmed sets): read-only, scoped to that person."""
+
+    @server.tool(
+        annotations=_RO,
+        description="Uma série filmada da própria pessoa (set_id): exercício, lado, rótulo, "
+        "as regras que julgaram a série e, por repetição, as medidas (graus), as fases "
+        "(segundos e graus) e os alertas. 'units' explica cada medida. Só séries de quem "
+        "pediu o relatório.",
+    )
+    def workout_set_detail(set_id: int) -> dict[str, Any]:
+        return _safe(lambda: w.workout_set_detail(set_id))
+
+    @server.tool(
+        annotations=_RO,
+        description="Diretrizes baseadas em evidência do treino (com referências), inclusive "
+        "o que não vira alerta nem tira ponto. Não acrescente regra que não esteja aqui.",
+    )
+    def training_guidelines() -> dict[str, Any]:
+        return _safe(w.training_guidelines)

@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import statistics
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from grana_mcp.store.db import now_utc
@@ -16,6 +16,8 @@ from grana_mcp.workout.store import WorkoutError
 LABELS = ("boa", "ruim", "roubei", "nao_sei")
 RECENT = 10  # sets shown on the page
 REF_SETS = 10  # labelled sets looked at for the person's own extension reference
+# Per-rep phases (analysis.phases), informative only; null for sets filmed before v24.
+PHASES = ("base_s", "ascent_s", "top_s", "descent_s", "ascent_deg", "descent_deg")
 
 
 def save(
@@ -41,7 +43,8 @@ def save(
     set_id = int(cur.lastrowid or 0)
     conn.executemany(
         "INSERT INTO workout_rep (set_id, n, start_s, end_s, extension, flexion, extension_gap, "
-        "shoulder_swing, trunk_swing, flags) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "shoulder_swing, trunk_swing, flags, base_s, ascent_s, top_s, descent_s, ascent_deg, "
+        "descent_deg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
             (
                 set_id,
@@ -54,6 +57,7 @@ def save(
                 r["shoulder_swing"],
                 r["trunk_swing"],
                 json.dumps(r["flags"]),
+                *(r.get(k) for k in PHASES),
             )
             for r in result["reps"]
         ],
@@ -111,25 +115,47 @@ def label(conn: sqlite3.Connection, pid: str, set_id: int, value: str | None) ->
 
 def reps(conn: sqlite3.Connection, set_id: int) -> list[dict[str, Any]]:
     cols = ("n", "start", "end", "extension", "flexion", "extension_gap", "shoulder_swing",
-            "trunk_swing")  # fmt: skip
+            "trunk_swing", *PHASES)  # fmt: skip
     out = []
     for row in conn.execute(
         "SELECT n, start_s, end_s, extension, flexion, extension_gap, shoulder_swing, "
-        "trunk_swing, flags FROM workout_rep WHERE set_id = ? ORDER BY n",
+        "trunk_swing, base_s, ascent_s, top_s, descent_s, ascent_deg, descent_deg, flags "
+        "FROM workout_rep WHERE set_id = ? ORDER BY n",
         (set_id,),
     ):
         out.append({**dict(zip(cols, row[:-1], strict=True)), "flags": json.loads(row[-1])})
     return out
 
 
-def mine(conn: sqlite3.Connection, pid: str) -> list[dict[str, Any]]:
-    """The person's latest sets, newest first, with their reps."""
-    rows = conn.execute(
-        "SELECT id, day, exercise, side, planned, label, rules_version, extension_ref "
-        "FROM workout_set "
-        "WHERE person_id = ? ORDER BY id DESC LIMIT ?",
-        (pid, RECENT),
-    ).fetchall()
+REPORT_STALE = timedelta(minutes=10)  # a report still "gerando" after this was lost
+MAX_REPORT = 4000  # characters kept of a written report
+
+
+def _report_state(state: str | None, at: str | None, now: datetime) -> str | None:
+    """'gerando' that never finished (server restarted mid-report) reads as 'erro'."""
+    if state == "gerando" and at:
+        try:
+            started = datetime.fromisoformat(at)
+        except ValueError:
+            return "erro"
+        if started.tzinfo is None:
+            started = started.replace(tzinfo=UTC)
+        if now - started > REPORT_STALE:
+            return "erro"
+    return state
+
+
+def mine(conn: sqlite3.Connection, pid: str, set_id: int | None = None) -> list[dict[str, Any]]:
+    """The person's latest sets, newest first, with their reps (or just ``set_id``)."""
+    sql = (
+        "SELECT id, day, exercise, side, planned, label, rules_version, extension_ref, "
+        "report, report_state, report_at FROM workout_set WHERE person_id = ? "
+    )
+    if set_id is None:
+        rows = conn.execute(sql + "ORDER BY id DESC LIMIT ?", (pid, RECENT)).fetchall()
+    else:
+        rows = conn.execute(sql + "AND id = ?", (pid, set_id)).fetchall()
+    now = datetime.now(UTC)
     return [
         {
             "id": r[0],
@@ -140,10 +166,44 @@ def mine(conn: sqlite3.Connection, pid: str) -> list[dict[str, Any]]:
             "label": r[5],
             "rules_version": r[6],
             "extension_ref": r[7],
+            "report": r[8],
+            "report_state": _report_state(r[9], r[10], now),
             "reps": reps(conn, int(r[0])),
         }
         for r in rows
     ]
+
+
+def start_report(conn: sqlite3.Connection, pid: str, set_id: int) -> None:
+    """Mark the person's own set as having its report written now; refuses a second one
+    while the first is still being written."""
+    found = mine(conn, pid, set_id)
+    if not found:
+        raise WorkoutError("série não encontrada")
+    if found[0]["report_state"] == "gerando":
+        raise WorkoutError("o relatório desta série já está sendo escrito")
+    conn.execute(
+        "UPDATE workout_set SET report = NULL, report_state = 'gerando', report_at = ? "
+        "WHERE id = ? AND person_id = ?",
+        (now_utc(), set_id, pid),
+    )
+    conn.commit()
+
+
+def finish_report(conn: sqlite3.Connection, pid: str, set_id: int, text: str | None) -> None:
+    """The written report (None: it failed). A set deleted meanwhile is simply skipped."""
+    conn.execute(
+        "UPDATE workout_set SET report = ?, report_state = ?, report_at = ? "
+        "WHERE id = ? AND person_id = ?",
+        (
+            text[:MAX_REPORT] if text else None,
+            "pronto" if text else "erro",
+            now_utc(),
+            set_id,
+            pid,
+        ),
+    )
+    conn.commit()
 
 
 def last_set(conn: sqlite3.Connection, pid: str, exercises: list[str]) -> dict[str, Any] | None:

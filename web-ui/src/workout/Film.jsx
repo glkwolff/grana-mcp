@@ -3,6 +3,7 @@
 // The video never leaves the phone; the landmarks stay in memory here only to draw the
 // skeleton over the video, and are dropped when this closes.
 import { useEffect, useRef, useState } from "preact/hooks";
+import { Markdown } from "../markdown.jsx";
 import { analyze, closeVideo, loadLandmarker, openVideo } from "./pose.js";
 
 const FPS = 15; // frames analysed per second (docs/treino-spike.md)
@@ -10,6 +11,7 @@ const MAX_SECONDS = 62;
 // Lines between the 12 landmarks kept (pose.js KEEP): shoulders, arms, trunk, hips, legs.
 const BONES = [[0, 1], [0, 2], [2, 4], [1, 3], [3, 5], [0, 6], [1, 7], [6, 7], [6, 8], [8, 10], [7, 9], [9, 11]];
 const round = (v) => Math.round(v * 10000) / 10000;
+const sec = (v) => `${v.toFixed(1).replace(".", ",")} s`;
 
 export const LABELS = [
   ["boa", "boa"],
@@ -42,6 +44,9 @@ export function SetResult({ set, calibrating }) {
           <li key={r.n}>
             <span class="muted">{r.start.toFixed(1).replace(".", ",")}–{r.end.toFixed(1).replace(".", ",")} s</span>
             {r.flags.length ? r.flags.map((f) => <span key={f.key} class="flag"> {f.text}</span>) : <span> ✓</span>}
+            {r.ascent_s != null && (
+              <span class="muted phases"> · subida {sec(r.ascent_s)} · topo {sec(r.top_s)} · descida {sec(r.descent_s)}</span>
+            )}
           </li>
         ))}
       </ol>
@@ -53,6 +58,56 @@ export function SetResult({ set, calibrating }) {
       )}
       {calibrating && <p class="muted small">Os alertas estão em calibração: são só para você e ainda não valem ponto.</p>}
     </div>
+  );
+}
+
+// The written report (C2): only when the person asks. The model gets this set's metrics,
+// never the video or the landmarks; the server writes it in the background and pushes a
+// notification when it is ready.
+export function SetReport({ set, busy, onReport }) {
+  const st = set.report_state;
+  return (
+    <div class="set-report small">
+      {st === "pronto" && <div class="report-text"><strong>Relatório escrito</strong><Markdown text={set.report} /></div>}
+      {st === "gerando" && <p class="muted">Escrevendo o relatório… você recebe um aviso quando ficar pronto.</p>}
+      {st === "erro" && <p class="error">Não deu para escrever o relatório.</p>}
+      {st !== "gerando" && (
+        <>
+          <button class="link" disabled={busy} onClick={() => onReport(set.id)}>
+            {st === "pronto" ? "escrever de novo" : st === "erro" ? "tentar de novo" : "pedir relatório escrito"}
+          </button>
+          {!st && <p class="muted">As medidas desta série (nunca o vídeo) vão para o assistente escrever o relatório. Conta no seu limite de perguntas.</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+const num = (v, d = 0) => v.toFixed(d).replace(".", ",");
+
+/** C3: the visible message for the chat, from what the person already sees: never video or
+ * landmarks. The person reads it in the chat box and decides whether to send it. */
+export function explainText(set) {
+  const day = `${set.day.slice(8, 10)}/${set.day.slice(5, 7)}`;
+  const lines = [`Me explica esta série filmada de ${set.name} (${day}): ${set.reps.length} repetições, ${set.flagged || 0} com alerta.`];
+  for (const r of set.reps) {
+    const flags = r.flags.map((f) => f.text).join("; ");
+    lines.push(`${r.n}) ${flags ? `alerta: ${flags}` : "sem alerta"}${r.extension != null ? ` · estica ${num(r.extension)}°, dobra ${num(r.flexion)}°` : ""}`);
+  }
+  const up = avg(set.reps.filter((r) => r.ascent_s != null).map((r) => r.ascent_s));
+  const down = avg(set.reps.filter((r) => r.descent_s != null).map((r) => r.descent_s));
+  if (up != null && down != null) lines.push(`Média: subida ${num(up, 1)} s, descida ${num(down, 1)} s.`);
+  return lines.join("\n");
+}
+
+export function ExplainButton({ set, onAsk }) {
+  if (!onAsk) return null;
+  return (
+    <p class="small">
+      <button class="link" onClick={() => onAsk(explainText(set), { draft: true })}>explicar no chat</button>
+      <span class="muted"> · o resumo aparece no chat para você revisar antes de enviar</span>
+    </p>
   );
 }
 
@@ -93,7 +148,124 @@ export function SetChart({ series, reps, onSeek }) {
   );
 }
 
-export function FilmSet({ pose, exercise, name, filming, post, onDone, onClose, calibrating }) {
+function drawSkeleton(g, f, w, h) {
+  g.strokeStyle = "#2fbf71"; g.lineWidth = 3;
+  for (const [a, b] of BONES) {
+    if (f[a][2] < 0.5 || f[b][2] < 0.5) continue;
+    g.beginPath();
+    g.moveTo(f[a][0] * w, f[a][1] * h);
+    g.lineTo(f[b][0] * w, f[b][1] * h);
+    g.stroke();
+  }
+}
+
+// The same chart as SetChart, painted on a canvas band, with a cursor at time t (seconds).
+function drawChart(g, series, reps, t, top, w, h) {
+  g.fillStyle = "#111"; g.fillRect(0, top, w, h);
+  if (!series?.t_ms?.length) return;
+  const tMax = Math.max(series.t_ms[series.t_ms.length - 1], 1);
+  const lo = Math.min(...series.angle), hi = Math.max(...series.angle), pad = h * 0.12;
+  const x = (ms) => (ms / tMax) * w;
+  const y = (a) => top + h - pad - ((a - lo) / Math.max(hi - lo, 1)) * (h - 2 * pad);
+  g.font = `${Math.round(h * 0.16)}px sans-serif`;
+  for (const r of reps) {
+    g.strokeStyle = g.fillStyle = r.flags.length ? "#e5484d" : "#2fbf71";
+    g.lineWidth = 1;
+    g.beginPath(); g.moveTo(x(r.start * 1000), top); g.lineTo(x(r.start * 1000), top + h); g.stroke();
+    g.fillText(String(r.n), x(r.start * 1000) + 3, top + h * 0.2);
+  }
+  g.strokeStyle = "#ddd"; g.lineWidth = 2; g.beginPath();
+  series.t_ms.forEach((ms, i) => (i ? g.lineTo(x(ms), y(series.angle[i])) : g.moveTo(x(ms), y(series.angle[i]))));
+  g.stroke();
+  g.strokeStyle = "#fff"; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(x(t * 1000), top); g.lineTo(x(t * 1000), top + h); g.stroke();
+}
+
+// C2: the video with the skeleton and the chart drawn over it, recorded on the phone
+// (canvas.captureStream + MediaRecorder). It never leaves the phone: the person downloads or
+// shares it. Browsers that can't record a canvas don't get the option.
+const RECORD_TYPES = ["video/mp4", "video/webm;codecs=vp9", "video/webm"];
+export function recordType() {
+  if (typeof MediaRecorder === "undefined" || typeof HTMLCanvasElement === "undefined") return null;
+  if (!HTMLCanvasElement.prototype.captureStream || !MediaRecorder.isTypeSupported) return null;
+  return RECORD_TYPES.find((t) => MediaRecorder.isTypeSupported(t)) || null;
+}
+
+async function recordOverlay(src, frames, series, reps, type) {
+  const v = document.createElement("video");
+  v.muted = true; v.playsInline = true; v.src = src;
+  await new Promise((ok, bad) => { v.onloadeddata = ok; v.onerror = () => bad(new Error("Não deu para abrir o vídeo.")); });
+  const scale = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight));
+  const w = Math.round(v.videoWidth * scale) & ~1, vh = Math.round(v.videoHeight * scale) & ~1;
+  const ch = Math.round(w * 0.3) & ~1;
+  const c = document.createElement("canvas");
+  c.width = w; c.height = vh + ch;
+  const g = c.getContext("2d");
+  const stream = c.captureStream(30);
+  const rec = new MediaRecorder(stream, { mimeType: type });
+  const chunks = [];
+  rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+  const stopped = new Promise((ok) => { rec.onstop = ok; });
+  let raf = 0;
+  const paint = () => {
+    g.drawImage(v, 0, 0, w, vh);
+    const f = frames[Math.min(frames.length - 1, Math.round(v.currentTime * FPS))];
+    if (f) drawSkeleton(g, f, w, vh);
+    drawChart(g, series, reps, v.currentTime, vh, w, ch);
+    raf = requestAnimationFrame(paint);
+  };
+  try {
+    paint();
+    rec.start(250);
+    const ended = new Promise((ok) => { v.onended = ok; });
+    await v.play();
+    await ended;
+  } finally {
+    cancelAnimationFrame(raf);
+    if (rec.state !== "inactive") rec.stop();
+    await stopped;
+    stream.getTracks().forEach((t) => t.stop());
+    v.removeAttribute("src"); v.load();
+  }
+  return new Blob(chunks, { type: type.split(";")[0] });
+}
+
+function OverlayVideo({ src, frames, series, reps }) {
+  const type = recordType();
+  const [state, setState] = useState("idle"); // idle | recording | ready | error
+  const [out, setOut] = useState(null); // {url, file}
+  useEffect(() => () => { if (out) URL.revokeObjectURL(out.url); }, [out]);
+  if (!type || !frames) return null;
+  const ext = type.startsWith("video/mp4") ? "mp4" : "webm";
+  async function record() {
+    setState("recording");
+    try {
+      const blob = await recordOverlay(src, frames, series, reps, type);
+      const file = new File([blob], `serie.${ext}`, { type: blob.type });
+      setOut({ url: URL.createObjectURL(blob), file });
+      setState("ready");
+    } catch {
+      setState("error");
+    }
+  }
+  const canShare = out && navigator.canShare?.({ files: [out.file] });
+  return (
+    <p class="small overlay-video">
+      {state === "idle" && <button class="link" onClick={record}>gravar o vídeo com o desenho</button>}
+      {state === "recording" && <span class="muted">Gravando no celular… (dura o tempo do vídeo)</span>}
+      {state === "error" && <span class="error">Este navegador não conseguiu gravar o vídeo.</span>}
+      {state === "ready" && (
+        <>
+          <a href={out.url} download={out.file.name}>baixar o vídeo</a>
+          {canShare && <> · <button class="link" onClick={() => navigator.share({ files: [out.file] }).catch(() => {})}>compartilhar</button></>}
+          <span class="muted"> · fica só no seu celular</span>
+        </>
+      )}
+    </p>
+  );
+}
+
+export function FilmSet({ pose, exercise, name, filming, post, onDone, onClose, calibrating, extra }) {
   const [step, setStep] = useState("intro"); // intro | working | done
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState("");
@@ -138,15 +310,7 @@ export function FilmSet({ pose, exercise, name, filming, post, onDone, onClose, 
     const g = c.getContext("2d");
     g.clearRect(0, 0, c.width, c.height);
     const f = data.frames[Math.min(data.frames.length - 1, Math.round(v.currentTime * FPS))];
-    if (!f) return;
-    g.strokeStyle = "#2fbf71"; g.lineWidth = 3;
-    for (const [a, b] of BONES) {
-      if (f[a][2] < 0.5 || f[b][2] < 0.5) continue;
-      g.beginPath();
-      g.moveTo(f[a][0] * c.width, f[a][1] * c.height);
-      g.lineTo(f[b][0] * c.width, f[b][1] * c.height);
-      g.stroke();
-    }
+    if (f) drawSkeleton(g, f, c.width, c.height);
   }
 
   return (
@@ -193,7 +357,9 @@ export function FilmSet({ pose, exercise, name, filming, post, onDone, onClose, 
           </div>
           <SetChart series={result.series} reps={result.reps}
             onSeek={(t) => { if (videoEl.current) { videoEl.current.currentTime = t; draw(); } }} />
+          <OverlayVideo src={src} frames={run.current?.frames} series={result.series} reps={result.reps} />
           <SetResult set={result} calibrating={calibrating} />
+          {extra?.(result)}
         </>
       )}
     </div>

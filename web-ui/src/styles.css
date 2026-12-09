@@ -405,3 +405,9 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .set-chart .rep-ok text { fill: var(--accent); }
 .set-chart .rep-flag line { stroke: var(--over); }
 .set-chart .rep-flag text { fill: var(--over); }
+
+/* Treino C2/C3: phases, written report, overlay video, explain in chat */
+.reps .phases { font-size: 0.85em; }
+.set-report { margin-top: 0.5rem; }
+.set-report .report-text { background: var(--surface-2); border-radius: 8px; padding: 0.5rem 0.75rem; margin-bottom: 0.25rem; }
+.overlay-video { margin: 0.25rem 0; }

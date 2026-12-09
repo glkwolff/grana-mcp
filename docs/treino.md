@@ -98,12 +98,13 @@ No card "Hoje", um exercício do plano com análise (por enquanto só a rosca co
 | `tronco_balancando` | a inclinação do tronco varia mais de 10° durante a repetição |
 
    - **Variantes declaradas:** um movimento feito de um jeito de propósito, por exemplo a `rosca_halter_roubada`. A variante herda tudo da rosca e desliga regras (`ignores`); não pode mudar limites, e a herança tem um nível só, conferido ao carregar o TOML. A pessoa escolhe a variante antes de filmar ("Como vai ser a série?"). A variante nunca é detectada sozinha. Para o plano e para o bônus, ela conta como a rosca. Com o `CLEAN_POINTS` ligado, as regras ignoradas simplesmente não contam. A referência de extensão é por exercício gravado: a variante não usa as séries "boa" da rosca normal.
-5. **O que fica guardado:** a série (dia, lado, quadros, % faltando, referência usada, se era do plano, rótulo) e, por repetição, as medidas e os alertas (`workout_set`, `workout_rep`, migration 0023).
+5. **O que fica guardado:** a série (dia, lado, quadros, % faltando, referência usada, se era do plano, rótulo) e, por repetição, as medidas e os alertas (`workout_set`, `workout_rep`, migration 0023). Desde a migration 0024, também as fases de cada repetição e o relatório escrito, quando pedido.
    - Os pontos do corpo são descartados depois da análise; não existe coluna para eles e os logs têm só contagens e ids.
    - Um teste procura um valor-sentinela em todas as tabelas, no arquivo do banco e nos logs.
 6. **Quem vê:** só a própria pessoa ("Minhas séries filmadas", "só você vê").
    - Ninguém da casa vê, apaga ou rotula a série de outra pessoa; a resposta é igual à de uma série que não existe.
-   - Alertas e medidas não entram no retrato da casa nem nas ferramentas MCP; o retrato só ganha o total de bônus no placar.
+   - Alertas e medidas não entram no retrato da casa nem nas ferramentas do chat; o retrato só ganha o total de bônus no placar.
+   - Exceções, sempre por pedido da própria pessoa (aceitas pelo Gabriel no C2/C3): o relatório escrito (item 11) e o botão "explicar no chat" (item 12).
 7. **Pontos:** a série ganha o bônus quando a rosca está no plano **daquele dia**. Isso é guardado no momento da filmagem.
    - Filmar uma série do plano também marca o dia como treinado (origem `video`), sem trocar uma marcação que já existia.
    - Apagar a série não desmarca o dia: use "desfazer".
@@ -112,7 +113,16 @@ No card "Hoje", um exercício do plano com análise (por enquanto só a rosca co
    - O card "Próximo treino" (só para a própria pessoa) mostra, para cada exercício com análise do próximo dia do plano, as dicas da última série dela daquele exercício ou de uma variante.
    - As dicas são calculadas na hora a partir das flags guardadas, sem tabela nova. Sem alerta, aparece "Nada a corrigir na última série". Regras ignoradas por uma variante não viram dica.
 9. **Gráfico da série.** A resposta da análise traz a curva do ângulo do cotovelo (suavizada, no máximo 300 pontos, tempo em ms). A tela desenha a curva abaixo do vídeo, com uma marca por repetição (verde sem alerta, vermelha com alerta) que aparece uma a uma; tocar numa repetição leva o vídeo ao começo dela. A curva só existe na resposta: **não é gravada** em nenhuma tabela (há teste conferindo isso).
-10. **Rótulos (Fase 5):** em cada série, "Como foi essa série?": boa / ruim / roubei de propósito / não sei. Toque de novo para limpar. Os rótulos alimentam a calibração (`scripts/workout_eval.py`) e a referência de extensão da pessoa.
+10. **Fases de cada repetição (C2).** Cada repetição é dividida em base (braço esticado, antes de subir e depois de descer), subida, topo e descida, em segundos, mais os graus subidos e descidos (`analysis.phases`). Uma fase vai do seu primeiro quadro ao primeiro quadro da seguinte; "estar" numa ponta é ficar a menos de 10% da amplitude (mínimo 5°). **Só informação:** as fases não são métrica de regra, então nunca viram alerta nem ponto (diretrizes: cadência). Séries filmadas antes da 0024 não têm fases.
+11. **Relatório escrito (C2), só quando a pessoa pede** ("pedir relatório escrito" na série):
+   - O servidor marca a série como "gerando" e roda, em segundo plano, o mesmo Claude Code trancado do chat: `--tools ""`, só o MCP do grana, sem configurações da pessoa e sem sessão salva (`claude_runner.report_command`).
+   - Nessa execução o MCP do grana sobe em modo relatório (`GRANA_WORKOUT_REPORT=1`) e oferece **só duas ferramentas de leitura**: `workout_set_detail(set_id)` (medidas, fases e alertas de uma série **da própria pessoa**; a de outra pessoa responde "série não encontrada") e `training_guidelines`. O chat normal não tem `workout_set_detail`.
+   - O modelo recebe medidas e alertas, nunca vídeo nem pontos do corpo (não existem no banco). O prompt manda tratar como "observação" tudo o que não for alerta das regras, não falar de pontos e não comparar pessoas.
+   - Conta nos limites de perguntas da pessoa (os mesmos do chat) e aparece em `chat_usage` como `treino`. Uma série tem um relatório por vez; um "gerando" de mais de 10 min (servidor reiniciou) aparece como erro e pode ser pedido de novo.
+   - Quando termina, o texto fica na série e vai um aviso "Relatório da série pronto" para os celulares da pessoa (se as notificações estiverem ligadas). A tela confere a cada 4 s enquanto está gerando.
+12. **"Explicar no chat" (C3):** monta um resumo da série (exercício, repetições, alertas, ângulos e média das fases; nunca vídeo nem pontos do corpo) e **coloca no campo do chat sem enviar**. A pessoa lê, edita e decide se manda.
+13. **Vídeo com o desenho (C2):** "gravar o vídeo com o desenho" toca o vídeo de novo num canvas com o esqueleto e o gráfico por baixo e grava com `MediaRecorder` (`canvas.captureStream`). O arquivo fica só no celular, para baixar ou compartilhar; nada vai para o servidor. A opção só aparece quando o navegador sabe gravar um canvas (MP4 ou WebM, o primeiro que ele aceitar). **Não testado em iPhone nem Android:** se não funcionar no Safari do iOS, esconder lá.
+14. **Rótulos (Fase 5):** em cada série, "Como foi essa série?": boa / ruim / roubei de propósito / não sei. Toque de novo para limpar. Os rótulos alimentam a calibração (`scripts/workout_eval.py`) e a referência de extensão da pessoa.
 
 Testes: `tests/workout_synth.py` gera uma rosca sintética e as variantes. A correta não dispara alerta; cada uma destas dispara exatamente o seu: (a) pouca extensão, (b) ombro, (c) tronco. Também são cobertos o (d) vídeo em pé, quadros faltando, 30 fps, repetições rápidas, vídeo de frente e braço invisível.
 
@@ -152,3 +162,6 @@ Roteiro sugerido: filmar ~20 séries de rosca, metade certa e metade roubando de
 10. Depois de uma série com alerta, num dia em que o plano tem rosca também em outro dia: o card "Próximo treino" mostra até 3 dicas da última série. Com uma série sem alerta, mostra "Nada a corrigir na última série".
 11. Depois de filmar: o gráfico aparece abaixo do vídeo, com as repetições surgindo uma a uma. Tocar na repetição 2: o vídeo vai para o começo dela. Conferir que o número de marcas bate com o número de repetições contado.
 12. Escolher "Rosca com halteres (roubada de propósito)" no seletor e roubar no ombro e no tronco: não devem aparecer esses dois alertas (a extensão incompleta continua valendo).
+13. Numa série filmada: "pedir relatório escrito". Deve aparecer "Escrevendo o relatório…" e, em até ~1 min, o texto com resumo, alertas e observações, sem falar de pontos. Com as notificações ligadas e o app fechado, deve chegar "Relatório da série pronto"; tocar abre a aba Treino.
+14. "explicar no chat": o chat abre com o resumo no campo, **sem enviar**. Enviar e conferir que a resposta usa os números do resumo.
+15. "gravar o vídeo com o desenho" no Android (Chrome) e no iPhone (Safari): o vídeo baixado deve tocar na galeria, com o esqueleto e o gráfico. Se o iPhone não gravar, a opção deve ser escondida lá.
