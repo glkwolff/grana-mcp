@@ -8,6 +8,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "1.3.0",
     "preact": "10.29.8",
     "zxing-wasm": "2.1.2"
   },

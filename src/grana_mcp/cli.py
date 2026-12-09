@@ -851,6 +851,35 @@ def web_tailscale_list() -> None:
     typer.echo("\n".join(f"{k} -> {v}" for k, v in users.items()) or "Nenhuma conta.")
 
 
+@web_app.command("modelo-treino")
+def web_workout_model(
+    full: Annotated[
+        bool, typer.Option(help="Baixa também o modelo 'full' (9,4 MB), para comparar no spike.")
+    ] = False,
+) -> None:
+    """Baixa o detector de pose da aba Treino (~21 MB) para a pasta de dados do grana.
+
+    Endereços e hashes fixos no código; o celular depois carrega daqui, nunca da internet.
+    """
+    import httpx
+
+    from grana_mcp.workout import model
+
+    def fetch(url: str) -> bytes:
+        r = httpx.get(url, timeout=300, follow_redirects=True)
+        r.raise_for_status()
+        return r.content
+
+    try:
+        kept = model.download(fetch, ("lite", "full") if full else ("lite",))
+    except (model.ModelError, httpx.HTTPError) as exc:
+        typer.echo(f"Não consegui baixar: {exc}", err=True)
+        raise typer.Exit(1) from None
+    for name, size in kept:
+        typer.echo(f"  {name}: {size / 1e6:.1f} MB")
+    typer.echo(f"Pronto em {model.model_dir()}." if kept else "Já estava tudo baixado.")
+
+
 @web_app.command("usage")
 def web_usage(days: Annotated[int, typer.Option(help="Últimos N dias.")] = 7) -> None:
     """Tokens por chamada ao modelo (médias por dia, pessoa e tipo; nunca o conteúdo)."""

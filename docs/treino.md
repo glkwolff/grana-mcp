@@ -63,6 +63,16 @@ O chat roda sem internet (`--tools ""`), então a evidência mora no repositóri
 
 A conversa em si (perguntar o que falta, mostrar, esperar o "ok") depende do modelo e só pode ser testada no chat.
 
+## Detector de pose no celular (Fase 3)
+
+Para filmar uma série, o PC precisa baixar o detector uma vez (~21 MB com o modelo lite; ~30 MB com `--full`):
+
+```bash
+grana-mcp web modelo-treino
+```
+
+Os arquivos ficam em `<pasta de dados>/workout-model/` (fora do git e do pacote) e o app os serve ao celular em `/workout-model/...`. Sem eles, a aba avisa o que rodar. A tela escondida `#treino-teste` mede o desempenho no aparelho: veja [treino-spike.md](treino-spike.md).
+
 ## Roteiro de teste manual (ainda não feito em aparelho real)
 
 1. No chat: "quero combinar meu plano de treino". Conferir que o assistente pergunta o que falta do perfil (objetivo, dias, tempo, equipamento, nível), propõe usando exercícios do catálogo, mostra o tempo estimado e o porquê de cada escolha citando a diretriz, e só salva depois do "ok". Repetir dizendo "tenho dor no joelho": ele deve excluir os exercícios e sugerir um profissional, sem montar plano "terapêutico".

@@ -11,6 +11,7 @@ import { Notify, registerServiceWorker } from "./Notify.jsx";
 import "./styles.css";
 import { watchUpdates } from "./update.js";
 import { Workout } from "./Workout.jsx";
+import { Spike } from "./workout/Spike.jsx";
 
 function Login({ onLogin, error }) {
   const [value, setValue] = useState("");
@@ -49,7 +50,7 @@ registerServiceWorker();
 
 // A notification can open a category: https://host/#cat=Mercado
 const startCategory = location.hash.startsWith("#cat=") ? decodeURIComponent(location.hash.slice(5)) : null;
-const startTab = { "#cozinha": "kitchen", "#treino": "workout" }[location.hash] || "board";
+const startTab = { "#cozinha": "kitchen", "#treino": "workout", "#treino-teste": "workout-test" }[location.hash] || "board";
 if (startCategory || startTab !== "board") history.replaceState(null, "", location.pathname);
 
 // Login by link: http://host:8765/#token=... (the hash never reaches the server).
@@ -164,6 +165,11 @@ function App() {
         {tab === "workout" && (
           <div class={detail ? "pane hidden" : "pane"}>
             <Workout onAsk={askFromBoard} onUnauthorized={unauthorized} refresh={refresh} />
+          </div>
+        )}
+        {tab === "workout-test" && (
+          <div class={detail ? "pane hidden" : "pane"}>
+            <Spike onUnauthorized={unauthorized} />
           </div>
         )}
         <div class={tab === "chat" && !detail ? "pane" : "pane hidden"}>

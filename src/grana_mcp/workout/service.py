@@ -15,7 +15,7 @@ from typing import Any
 
 from grana_mcp.kitchen.store import monday, person_id
 from grana_mcp.store import db
-from grana_mcp.workout import catalog, check, plan, profile, score, store
+from grana_mcp.workout import catalog, check, model, plan, profile, score, store
 from grana_mcp.workout.store import WorkoutError
 
 NO_PLAN = "combine um plano no chat"
@@ -290,6 +290,7 @@ class WorkoutTools:
             )
         return {
             "today": today.isoformat(),
+            "pose": model.status(),
             "week_score": week["week_score"],
             "last_week_points": week["last_week_points"],
             "people": people,

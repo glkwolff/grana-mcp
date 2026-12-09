@@ -24,7 +24,7 @@ from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response, StreamingResponse
+from starlette.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from starlette.routing import BaseRoute, Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -46,6 +46,7 @@ from grana_mcp.web.claude_runner import (
     run_turn,
 )
 from grana_mcp.web.limits import AuthGuard, ChatLimits
+from grana_mcp.workout import model as pose_model
 from grana_mcp.workout.service import WorkoutTools
 
 log = logging.getLogger(__name__)
@@ -59,10 +60,14 @@ SECURITY_HEADERS = {
     "Content-Security-Policy": (
         # Menor Preço: the phone looks prices up itself (see web-ui/src/phonePrices.js).
         # blob: photos are opened from a local blob URL to be shrunk (or QR-read) on the phone;
-        # wasm-unsafe-eval: the QR reader (ZXing) is WebAssembly served by this app.
+        # wasm-unsafe-eval: the QR reader (ZXing) and the pose detector (MediaPipe) are
+        # WebAssembly served by this app.
+        # media-src blob: Treino opens the filmed set from a local blob URL to analyse it on the
+        # phone; the video itself is never uploaded. No worker-src: detection runs on the page.
         "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; "
         "connect-src 'self' https://menorpreco.notaparana.pr.gov.br; "
-        "img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+        "img-src 'self' data: blob:; media-src 'self' blob:; "
+        "frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
     ),
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
@@ -521,6 +526,20 @@ def create_app(
             return JSONResponse({"error": str(exc)}, status_code=400, headers=SECURITY_HEADERS)
         return JSONResponse(data, headers=SECURITY_HEADERS)
 
+    async def workout_model(request: Request) -> Response:
+        """The pose model and its WASM runtime, downloaded by `grana-mcp web modelo-treino`.
+        Public files from Google/npm (no personal data), served without login so the browser
+        can fetch them the way the MediaPipe loader does; only names on a fixed list."""
+        found = pose_model.path(str(request.path_params.get("name", "")))
+        if found is None:
+            return JSONResponse(
+                {"error": "detector de pose não baixado: rode grana-mcp web modelo-treino no PC"},
+                status_code=404,
+                headers=SECURITY_HEADERS,
+            )
+        kind = {".js": "text/javascript", ".wasm": "application/wasm"}.get(found.suffix)
+        return FileResponse(found, media_type=kind or "application/octet-stream")
+
     async def new_chat(request: Request) -> Response:
         try:
             user = await _user(request, state)
@@ -735,6 +754,7 @@ def create_app(
         Route("/api/kitchen/{action}", kitchen_view, methods=["POST"]),
         Route("/api/workout", workout_view),
         Route("/api/workout/{action}", workout_view, methods=["POST"]),
+        Route("/workout-model/{name}", workout_model),
         Route("/api/memory/{action}", memory_view, methods=["POST"]),
         Route("/api/push/subscribe", push_change, methods=["POST"]),
         Route("/api/push/unsubscribe", push_change, methods=["POST"]),
@@ -761,7 +781,7 @@ class SecurityHeaders(BaseHTTPMiddleware):
         response = await call_next(request)
         for key, value in SECURITY_HEADERS.items():
             response.headers.setdefault(key, value)
-        if request.url.path.startswith("/assets/"):
+        if request.url.path.startswith(("/assets/", "/workout-model/")):
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         return response
 
