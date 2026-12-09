@@ -102,8 +102,12 @@ def test_household_score_adds_everyone_and_matches_the_people(conn: sqlite3.Conn
     week = w.workout_week()
     s = week["week_score"]
     assert (s["from"], s["until"]) == ("2026-11-16", "2026-11-22")
-    assert points(s["breakdown"]) == {"treinos feitos": 12, "semana completa": 5}
-    assert [b["count"] for b in s["breakdown"]] == [4, 1]
+    assert points(s["breakdown"]) == {
+        "treinos feitos": 12,
+        "semana completa": 5,
+        "séries filmadas (bônus)": 0,
+    }
+    assert [b["count"] for b in s["breakdown"]] == [4, 1, 0] and s["bonus"] == 0
     assert s["points"] == 17 == sum(p["points"] for p in week["people"])
     assert s["max_so_far"] == 14 + 11 == sum(p["max_so_far"] for p in week["people"])
     assert week["last_week_points"] == 2 * score.PTS_SESSION + score.PTS_FULL_WEEK

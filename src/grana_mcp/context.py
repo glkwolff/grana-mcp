@@ -260,10 +260,12 @@ def workout_lines(week: dict[str, Any]) -> list[str]:
         if p.get("streak_weeks"):
             line += f" ({p['streak_weeks']} semana(s) seguida(s))"
         parts.append(line)
+    bonus = score.get("bonus") or 0
+    extra = f" (inclui {bonus} de bônus por séries filmadas)" if bonus else ""
     return [
         f"Treino (plano semanal): {plans}.",
         f"Treino na semana: placar {score.get('points')} de {score.get('max_so_far')} possíveis "
-        f"até hoje; {'; '.join(parts)}.",
+        f"até hoje{extra}; {'; '.join(parts)}.",
     ]
 
 

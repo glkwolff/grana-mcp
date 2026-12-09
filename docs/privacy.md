@@ -44,6 +44,8 @@ O plano de treino de cada pessoa (dias, exercícios, séries e faixa de reps), o
 
 **Detector de pose (filmar uma série).** O vídeo é analisado no próprio celular e nunca é enviado. O detector (MediaPipe Pose Landmarker, Apache-2.0) é baixado **uma vez pelo PC**, pelo comando `grana-mcp web modelo-treino`: o pacote `@mediapipe/tasks-vision` 1.3.0 vem do registry do npm (`registry.npmjs.org`) e o modelo vem do Google (`storage.googleapis.com`). Os endereços e os hashes SHA-256 estão fixados em `src/grana_mcp/workout/model.py`, e um arquivo com hash diferente é recusado. Depois disso, o celular só fala com o grana. A biblioteca tenta mandar estatísticas de uso para `odml.pa.googleapis.com` (visto no teste no navegador); a política de segurança (CSP, `connect-src`) bloqueia esse envio antes de sair do aparelho, e um teste garante que a política continua assim.
 
+**Séries filmadas.** Do vídeo, o servidor recebe só a posição de 12 pontos do corpo por quadro, calcula as medidas de cada repetição e descarta os pontos: nunca são gravados nem aparecem nos logs. Ficam no SQLite as medidas por repetição (ângulos em graus, tempos), os alertas e o rótulo que a pessoa der. Dados de movimento são sensíveis: só a própria pessoa vê as suas séries, e elas não entram no retrato da casa nem nas ferramentas do modelo (o placar mostra só quantos pontos de bônus a casa fez). Para apagar uma série: "apagar esta série" na aba Treino.
+
 ## Texto de terceiros é dado, não instrução
 
 A descrição de uma transação (por exemplo, a mensagem de um Pix) é escrita por outra pessoa e pode tentar dar ordens ao modelo. O grana-mcp:

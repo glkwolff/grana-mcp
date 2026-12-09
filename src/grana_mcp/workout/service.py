@@ -15,7 +15,18 @@ from typing import Any
 
 from grana_mcp.kitchen.store import monday, person_id
 from grana_mcp.store import db
-from grana_mcp.workout import catalog, check, model, plan, profile, score, store
+from grana_mcp.workout import (
+    analysis,
+    catalog,
+    check,
+    model,
+    plan,
+    profile,
+    rules,
+    score,
+    sets,
+    store,
+)
 from grana_mcp.workout.store import WorkoutError
 
 NO_PLAN = "combine um plano no chat"
@@ -244,6 +255,75 @@ class WorkoutTools:
         )
         return out
 
+    # --- filmed sets (web page only: never an MCP tool, never in the snapshot) ---
+
+    def _me(self, conn: sqlite3.Connection) -> str:
+        who = self.actor()
+        if not who:
+            raise WorkoutError("só quem está usando o app pode filmar")
+        return person_id(conn, who)
+
+    @staticmethod
+    def _present(item: dict[str, Any]) -> dict[str, Any]:
+        """A set as the person sees it: flag keys become the advice texts."""
+        ex = rules.get(item["exercise"]) or {}
+        return {
+            **item,
+            "name": ex.get("name", item["exercise"]),
+            "flagged": sum(1 for r in item["reps"] if r["flags"]),
+            "reps": [
+                {
+                    **r,
+                    "flags": [
+                        {"key": k, "text": rules.text(item["exercise"], k)} for k in r["flags"]
+                    ],
+                }
+                for r in item["reps"]
+            ],
+        }
+
+    def analyze_set(self, body: Any) -> dict[str, Any]:
+        """Analyse a set filmed by whoever is using the app (landmarks from the phone). The
+        landmarks are only read here: the database gets the per-rep metrics and flags."""
+        exercise, frames, fps, width, height = analysis.validate(body)
+        today = self.today()
+        with self._conn() as conn:
+            pid = self._me(conn)
+            ex = rules.get(exercise) or {}
+            ref = sets.extension_ref(conn, pid, exercise, int(ex["extension_ref_min_sets"]))
+            result = analysis.analyze(exercise, frames, fps, width, height, ref)
+            del frames
+            day = next(
+                (d for d in plan.plans(conn).get(pid, []) if d["weekday"] == today.weekday()),
+                None,
+            )
+            planned = day is not None and any(e["analysis"] == exercise for e in day["exercises"])
+            set_id = sets.save(conn, pid, today, result, planned)
+            if planned:
+                store.set_session(conn, pid, today, True, "video", self.actor())
+            counted = sets.filmed(conn, today, today).get(pid, {}).get(today.isoformat(), [])
+            item = next(x for x in sets.mine(conn, pid) if x["id"] == set_id)
+        bonus = planned and len(counted) <= score.FILMED_CAP
+        out = self._present(item)
+        points = score.PTS_FILMED if bonus else 0
+        if bonus and score.CLEAN_POINTS and not out["flagged"]:
+            points += score.PTS_CLEAN
+        if bonus:
+            why = "série filmada"
+        elif planned:
+            why = f"já contaram {score.FILMED_CAP} séries filmadas hoje"
+        else:
+            why = "esse exercício não está no plano de hoje"
+        return {**out, "points": points, "points_why": why}
+
+    def delete_set(self, set_id: int) -> None:
+        with self._conn() as conn:
+            sets.delete(conn, self._me(conn), set_id)
+
+    def label_set(self, set_id: int, value: str | None) -> None:
+        with self._conn() as conn:
+            sets.label(conn, self._me(conn), set_id, value)
+
     # --- web page ---
 
     def page(self) -> dict[str, Any]:
@@ -258,6 +338,8 @@ class WorkoutTools:
                 me = person_id(conn, actor) if actor else None
             except ValueError:  # a web user that isn't a person of the house
                 me = None
+            mine = [self._present(x) for x in sets.mine(conn, me)] if me else []
+            film = sets.filmed(conn, mon, today)
         people = []
         for p in week["people"]:
             days = plans[p["id"]]
@@ -286,11 +368,14 @@ class WorkoutTools:
                     "note": p["note"],
                     "streak_weeks": p["streak_weeks"],
                     "streak_best": p["streak_best"],
+                    "bonus": score.filmed_bonus(film.get(p["id"], {}))["points"],
                 }
             )
         return {
             "today": today.isoformat(),
             "pose": model.status(),
+            "my_sets": mine,
+            "clean_points": score.CLEAN_POINTS,
             "week_score": week["week_score"],
             "last_week_points": week["last_week_points"],
             "people": people,

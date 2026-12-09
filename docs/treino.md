@@ -18,8 +18,10 @@ Estado: plano + placar (Fase 1) e o assistente montando o plano a partir de um p
 | Dia do plano marcado como feito | 3 por pessoa |
 | Semana completa (todos os dias do plano feitos) | 5 por pessoa |
 | Treino em dia fora do plano | 0 |
+| Série filmada de um exercício do plano do dia (bônus) | 1, até 2 séries por pessoa por dia, com ou sem alerta |
+| Série filmada sem alerta (bônus) | 1, **desligado** (`CLEAN_POINTS = False`) até a calibração e o "ok" do Gabriel |
 
-Os valores ficam em `src/grana_mcp/workout/score.py` (`PTS_SESSION`, `PTS_FULL_WEEK`).
+Os valores ficam em `src/grana_mcp/workout/score.py` (`PTS_SESSION`, `PTS_FULL_WEEK`, `PTS_FILMED`, `FILMED_CAP`, `PTS_CLEAN`, `CLEAN_POINTS`). O bônus de filmagem soma no placar da casa (linha "séries filmadas (bônus)"), mas **fica fora do máximo e da nota** de cada pessoa: a barra do placar para em 100% e a tela mostra "+N de bônus".
 
 ## Regras que não podem ser quebradas
 
@@ -73,6 +75,40 @@ grana-mcp web modelo-treino
 
 Os arquivos ficam em `<pasta de dados>/workout-model/` (fora do git e do pacote) e o app os serve ao celular em `/workout-model/...`. Sem eles, a aba avisa o que rodar. A tela escondida `#treino-teste` mede o desempenho no aparelho: veja [treino-spike.md](treino-spike.md).
 
+## Filmar uma série: análise da rosca (Fases 4 e 5)
+
+No card "Hoje", um exercício do plano com análise (por enquanto só a rosca com halteres, `rosca_halter`) mostra "🎥 filmar uma série".
+
+1. **No celular:** o detector de pose roda sobre o vídeo (lite, CPU, 15 quadros por segundo) e guarda 12 pontos do corpo por quadro (ombros, cotovelos, punhos, quadris, joelhos e tornozelos). O vídeo não é enviado.
+2. **`POST /api/workout/analyze`** recebe só `{exercise, fps, width, height, frames}`. O corpo tem limite de 1 MB, conferido antes de ler o JSON e de novo durante a leitura. A validação é estrita e todos os erros são 400 em pt-BR.
+3. **No servidor** (Python puro, sem LLM, `workout/analysis.py`), em ordem:
+   - escolhe o lado mais visível;
+   - recusa vídeo filmado de frente (ombros afastados demais em relação ao tronco);
+   - recusa vídeo em que o braço some em mais de 30% dos quadros;
+   - interpola falhas de até 0,3 s e suaviza;
+   - conta as repetições pelo ângulo do cotovelo, que precisa variar ≥ 30° e durar ≥ 0,4 s;
+   - mede três coisas: a extensão no fim, o quanto o braço sai do lado do tronco e o quanto o tronco balança.
+4. **Alertas** (`workout/exercises.toml`, `rules_version = 1`). **Todos os limites são chute inicial, não calibrado:**
+
+| Alerta | Quando |
+|---|---|
+| `extensao_incompleta` | extensão 15° abaixo da referência (160° padrão; vira a referência da própria pessoa depois de 3 séries rotuladas "boa") |
+| `ombro_ajudando` | o braço se afasta do tronco mais de 25° durante a repetição |
+| `tronco_balancando` | a inclinação do tronco varia mais de 10° durante a repetição |
+
+5. **O que fica guardado:** a série (dia, lado, quadros, % faltando, referência usada, se era do plano, rótulo) e, por repetição, as medidas e os alertas (`workout_set`, `workout_rep`, migration 0023).
+   - Os pontos do corpo são descartados depois da análise; não existe coluna para eles e os logs têm só contagens e ids.
+   - Um teste procura um valor-sentinela em todas as tabelas, no arquivo do banco e nos logs.
+6. **Quem vê:** só a própria pessoa ("Minhas séries filmadas", "só você vê").
+   - Ninguém da casa vê, apaga ou rotula a série de outra pessoa; a resposta é igual à de uma série que não existe.
+   - Alertas e medidas não entram no retrato da casa nem nas ferramentas MCP; o retrato só ganha o total de bônus no placar.
+7. **Pontos:** a série ganha o bônus quando a rosca está no plano **daquele dia**. Isso é guardado no momento da filmagem.
+   - Filmar uma série do plano também marca o dia como treinado (origem `video`), sem trocar uma marcação que já existia.
+   - Apagar a série não desmarca o dia: use "desfazer".
+8. **Rótulos (Fase 5):** em cada série, "Como foi essa série?": boa / ruim / roubei de propósito / não sei. Toque de novo para limpar. Os rótulos alimentam a calibração (`scripts/workout_eval.py`) e a referência de extensão da pessoa.
+
+Testes: `tests/workout_synth.py` gera uma rosca sintética e as variantes. A correta não dispara alerta; cada uma destas dispara exatamente o seu: (a) pouca extensão, (b) ombro, (c) tronco. Também são cobertos o (d) vídeo em pé, quadros faltando, 30 fps, repetições rápidas, vídeo de frente e braço invisível.
+
 ## Roteiro de teste manual (ainda não feito em aparelho real)
 
 1. No chat: "quero combinar meu plano de treino". Conferir que o assistente pergunta o que falta do perfil (objetivo, dias, tempo, equipamento, nível), propõe usando exercícios do catálogo, mostra o tempo estimado e o porquê de cada escolha citando a diretriz, e só salva depois do "ok". Repetir dizendo "tenho dor no joelho": ele deve excluir os exercícios e sugerir um profissional, sem montar plano "terapêutico".
@@ -82,3 +118,5 @@ Os arquivos ficam em `<pasta de dados>/workout-model/` (fora do git e do pacote)
 5. No chat: "treinei ontem" num dia fora do plano. A resposta deve dizer que ficou anotado e não soma pontos.
 6. Com a outra pessoa da casa: ela vê o plano, os dias feitos, a nota e a sequência de todos, mas o botão só marca o treino dela.
 7. Conferir no celular (PWA instalado) que as cinco abas cabem na barra de baixo.
+8. Com a rosca no plano de hoje: "🎥 filmar uma série", gravar de lado ~8 repetições corretas. Esperar 8 repetições sem alerta, "+1 pt" e o esqueleto acompanhando o corpo no vídeo. Repetir roubando de propósito (cotovelo para a frente, balançar o tronco, descer pela metade) e rotular "roubei de propósito"; rotular as corretas como "boa".
+9. Filmar de frente: deve pedir para filmar de lado. Terceira série no mesmo dia: "0 pt, já contaram 2".

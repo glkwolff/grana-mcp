@@ -6,6 +6,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, getJSON, Unauthorized } from "./api.js";
 import { Score } from "./Kitchen.jsx";
+import { FilmSet, LabelButtons, SetResult } from "./workout/Film.jsx";
 
 async function post(path, body) {
   const res = await api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
@@ -22,6 +23,8 @@ export function Workout({ onAsk, onUnauthorized, refresh }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [film, setFilm] = useState(null); // {exercise, name} being filmed
+  const [openSet, setOpenSet] = useState(null);
 
   const fail = (e) => (e instanceof Unauthorized ? onUnauthorized() : setError(e.message));
   useEffect(() => { getJSON("/api/workout").then(setData).catch(fail); }, [refresh]);
@@ -29,6 +32,11 @@ export function Workout({ onAsk, onUnauthorized, refresh }) {
   const mark = async (done) => {
     setError(""); setBusy(true);
     try { setData(await post("/api/workout/done", { done })); } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+
+  const setAction = async (action, body) => {
+    setError(""); setBusy(true);
+    try { setData(await post(`/api/workout/set/${action}`, body)); } catch (e) { fail(e); } finally { setBusy(false); }
   };
 
   if (error && !data) return <div class="board"><div class="card error">{error}</div></div>;
@@ -49,7 +57,11 @@ export function Workout({ onAsk, onUnauthorized, refresh }) {
           </header>
           {me.today ? (
             <>
-              <ExerciseList items={me.today.exercises} />
+              <ExerciseList items={me.today.exercises} onFilm={(e) => setFilm({ exercise: e.analysis, name: e.exercise })} />
+              {film && (
+                <FilmSet key={film.exercise} pose={data.pose} exercise={film.exercise} name={film.name} post={post}
+                  calibrating={!data.clean_points} onDone={setData} onClose={() => setFilm(null)} />
+              )}
               {me.done_today ? (
                 <p class="empty-hint">Treino de hoje feito ✓ {" "}
                   <button class="link" disabled={busy} onClick={() => mark(false)}>desfazer</button></p>
@@ -68,6 +80,29 @@ export function Workout({ onAsk, onUnauthorized, refresh }) {
 
       {anyPlan && <Score s={data.week_score} last={data.last_week_points} sub="a casa soma junta" />}
 
+      {data.my_sets.length > 0 && (
+        <section class="card">
+          <header class="card-head"><h2>Minhas séries filmadas</h2><span class="muted small">só você vê</span></header>
+          <ul class="my-sets">
+            {data.my_sets.map((s) => (
+              <li key={s.id}>
+                <button class="row link-row" onClick={() => setOpenSet(openSet === s.id ? null : s.id)}>
+                  <span>{s.day.slice(8, 10)}/{s.day.slice(5, 7)} · {s.name}</span>
+                  <span class="muted small">{s.reps.length} reps{s.flagged ? ` · ${s.flagged} com alerta` : ""}{s.label ? ` · ${s.label.replace("_", " ")}` : ""}</span>
+                </button>
+                {openSet === s.id && (
+                  <>
+                    <SetResult set={s} calibrating={!data.clean_points} />
+                    <LabelButtons set={s} busy={busy} onLabel={(id, label) => setAction("label", { id, label })} />
+                    <button class="link danger" disabled={busy} onClick={() => setAction("delete", { id: s.id })}>apagar esta série</button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section class="people-grid">
         {data.people.map((p) => <PersonCard key={p.person} p={p} />)}
       </section>
@@ -79,6 +114,8 @@ export function Workout({ onAsk, onUnauthorized, refresh }) {
           <li>Treino fora do plano fica anotado, mas não soma: cumprir o combinado conta, exagerar não.</li>
           <li>A sequência é contada em semanas, então dia de descanso nunca quebra nada.</li>
           <li>A nota é a % dos pontos que dava para fazer até hoje.</li>
+          <li>Filmar uma série de um exercício do plano do dia dá +1 ponto de bônus (até 2 por dia), mesmo com alerta. O bônus soma no placar da casa, mas fica fora da nota.</li>
+          <li>Os alertas da filmagem são só para você e estão em calibração: ainda não valem ponto.</li>
         </ul>
         <p class="empty-hint"><button class="link" onClick={() => onAsk(ASK_PLAN)}>combinar o plano no chat</button></p>
       </section>
@@ -86,12 +123,13 @@ export function Workout({ onAsk, onUnauthorized, refresh }) {
   );
 }
 
-function ExerciseList({ items }) {
+function ExerciseList({ items, onFilm }) {
   return (
     <ul class="exercises">
       {items.map((e, i) => (
         <li key={i}>
-          <span>{e.exercise}{e.note ? <span class="muted small"> · {e.note}</span> : null}</span>
+          <span>{e.exercise}{e.note ? <span class="muted small"> · {e.note}</span> : null}
+            {onFilm && e.analysis ? <> {" "}<button class="link" onClick={() => onFilm(e)}>🎥 filmar uma série</button></> : null}</span>
           <span class="num muted">{sets(e)}</span>
         </li>
       ))}
@@ -130,7 +168,7 @@ function PersonCard({ p }) {
             <>
               <div class="score">
                 <span class="big num">{p.grade}%</span>
-                <span class="muted small">dos pontos possíveis até hoje ({p.points} de {p.max_so_far})</span>
+                <span class="muted small">dos pontos possíveis até hoje ({p.points} de {p.max_so_far}){p.bonus ? ` · +${p.bonus} de bônus` : ""}</span>
               </div>
               <ul class="breakdown">
                 {p.breakdown.map((b) => <li key={b.what}><span>{b.what}</span><span class="num">{b.points} pts</span></li>)}

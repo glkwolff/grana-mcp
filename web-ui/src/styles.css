@@ -375,3 +375,20 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .spike-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
 .spike-table th, .spike-table td { text-align: left; padding: 4px; border-bottom: 1px solid var(--line, #ddd); }
 .spike-canvas { max-width: 100%; margin-top: 12px; }
+
+/* Treino: filming a set and the person's own sets */
+.film { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 8px; }
+.film h3 { margin: 0; font-size: 15px; }
+.file-button { display: block; text-align: center; cursor: pointer; }
+.film-video { position: relative; margin: 8px 0; }
+.film-video video { width: 100%; height: auto; display: block; border-radius: 8px; }
+.film-video canvas { position: absolute; inset: 0; pointer-events: none; }
+.set-result .reps { padding-left: 20px; margin: 6px 0; }
+.set-result .reps li { margin: 2px 0; }
+.set-result .flag { color: var(--over); }
+.my-sets { list-style: none; padding: 0; margin: 0; }
+.my-sets > li { border-bottom: 1px solid var(--line); padding: 6px 0; }
+.link-row { width: 100%; background: none; border: 0; padding: 4px 0; text-align: left; color: inherit; font: inherit; display: flex; justify-content: space-between; gap: 8px; }
+.label-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.label-row .chip { padding: 4px 10px; font-size: 13px; }
+.chip.on { border-color: var(--accent, #2fbf71); font-weight: 600; }
