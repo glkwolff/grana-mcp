@@ -16,6 +16,8 @@ from grana_mcp.workout.store import WorkoutError
 LABELS = ("boa", "ruim", "roubei", "nao_sei")
 RECENT = 10  # sets shown on the page
 REF_SETS = 10  # labelled sets looked at for the person's own extension reference
+# Per-rep phases (analysis.phases), informative only; null for sets filmed before v24.
+PHASES = ("base_s", "ascent_s", "top_s", "descent_s", "ascent_deg", "descent_deg")
 
 
 def save(
@@ -41,7 +43,8 @@ def save(
     set_id = int(cur.lastrowid or 0)
     conn.executemany(
         "INSERT INTO workout_rep (set_id, n, start_s, end_s, extension, flexion, extension_gap, "
-        "shoulder_swing, trunk_swing, flags) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "shoulder_swing, trunk_swing, flags, base_s, ascent_s, top_s, descent_s, ascent_deg, "
+        "descent_deg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
             (
                 set_id,
@@ -54,6 +57,7 @@ def save(
                 r["shoulder_swing"],
                 r["trunk_swing"],
                 json.dumps(r["flags"]),
+                *(r.get(k) for k in PHASES),
             )
             for r in result["reps"]
         ],
@@ -111,11 +115,12 @@ def label(conn: sqlite3.Connection, pid: str, set_id: int, value: str | None) ->
 
 def reps(conn: sqlite3.Connection, set_id: int) -> list[dict[str, Any]]:
     cols = ("n", "start", "end", "extension", "flexion", "extension_gap", "shoulder_swing",
-            "trunk_swing")  # fmt: skip
+            "trunk_swing", *PHASES)  # fmt: skip
     out = []
     for row in conn.execute(
         "SELECT n, start_s, end_s, extension, flexion, extension_gap, shoulder_swing, "
-        "trunk_swing, flags FROM workout_rep WHERE set_id = ? ORDER BY n",
+        "trunk_swing, base_s, ascent_s, top_s, descent_s, ascent_deg, descent_deg, flags "
+        "FROM workout_rep WHERE set_id = ? ORDER BY n",
         (set_id,),
     ):
         out.append({**dict(zip(cols, row[:-1], strict=True)), "flags": json.loads(row[-1])})
