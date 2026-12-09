@@ -20,6 +20,7 @@ from grana_mcp.server import MAX_ROWS, GranaTools, build_server
 from grana_mcp.store import db
 
 TODAY = date(2026, 11, 15)
+WORKOUT_TOOLS = {"set_workout_plan", "workout_plan", "log_workout", "workout_week"}
 KITCHEN_TOOLS = {
     "kitchen_status", "set_diet_profile", "set_kitchen_rules", "log_weight", "log_day",
     "set_meal_plan", "meal_plan", "shopping_list", "find_prices", "markets", "set_market",
@@ -403,6 +404,7 @@ def test_mcp_registration(conn: sqlite3.Connection) -> None:
         "recall",
         "search_chats",
         *KITCHEN_TOOLS,
+        *WORKOUT_TOOLS,
     }
     assert not any("sync" in n for n in names)
     for t in listed:
@@ -412,7 +414,8 @@ def test_mcp_registration(conn: sqlite3.Connection) -> None:
                    "post_notice", "delete_notice", "remember", "forget",
                    *(KITCHEN_TOOLS - {"kitchen_status", "meal_plan", "food_diary",
                                       "grocery_spending", "product_review",
-                                      "water_today"})}  # fmt: skip
+                                      "water_today"}),
+                   "set_workout_plan", "log_workout"}  # fmt: skip
         assert t.annotations.read_only_hint is (t.name not in writers)
     for name in ("spending_summary", "top_merchants", "find_transactions", "excluded_items",
                  "overview", "explain_category", "household_context"):  # fmt: skip

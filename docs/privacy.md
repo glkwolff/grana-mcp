@@ -38,6 +38,10 @@ No chat web, o modelo recebe no início da conversa um resumo agregado da casa (
 
 Peso, altura, ano de nascimento, sexo (só para a fórmula do metabolismo), restrições e metas são **dados sensíveis** (LGPD, art. 5º, II). Ficam só no SQLite local, nunca no repositório, e aparecem no retrato da casa que o modelo recebe no chat. Para listar os mercados por perto, o grana envia ao OpenStreetMap (Overpass API) só o centro de uma área de ~1 km e um raio. Nada de peso, nome, produto ou conta. Os preços do Menor Preço são consultados pelo celular de vocês, que envia ao serviço só o nome genérico do produto e a mesma área de ~1 km; os resultados e os preços anotados no chat ficam no SQLite.
 
+## Treino
+
+O plano de treino de cada pessoa (dias, exercícios, séries e faixa de reps), os dias marcados como feitos e o placar ficam só no SQLite local. Toda a casa vê o plano, os treinos feitos, a nota e o placar na aba Treino, e eles entram no retrato da casa que o modelo recebe no chat. Nada disso vai para outro serviço. Para apagar: `set_workout_plan` com a lista vazia (no chat, "apaga meu plano de treino") remove o plano; o treino de hoje se desmarca na própria aba, e o de até 7 dias atrás, pelo chat. Registros mais antigos só saem apagando o banco (veja "Apagar tudo").
+
 ## Texto de terceiros é dado, não instrução
 
 A descrição de uma transação (por exemplo, a mensagem de um Pix) é escrita por outra pessoa e pode tentar dar ordens ao modelo. O grana-mcp:

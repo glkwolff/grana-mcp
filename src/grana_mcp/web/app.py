@@ -46,6 +46,7 @@ from grana_mcp.web.claude_runner import (
     run_turn,
 )
 from grana_mcp.web.limits import AuthGuard, ChatLimits
+from grana_mcp.workout.service import WorkoutTools
 
 log = logging.getLogger(__name__)
 MAX_MESSAGE = 2000
@@ -496,6 +497,30 @@ def create_app(
             return JSONResponse({"error": str(exc)}, status_code=400, headers=SECURITY_HEADERS)
         return JSONResponse(data, headers=SECURITY_HEADERS)
 
+    async def workout_view(request: Request) -> Response:
+        """GET: the Treino tab. POST /api/workout/done: today's workout, for who is using it."""
+        try:
+            user = await _user(request, state)
+        except Denied as d:
+            return d.response
+        w = WorkoutTools(config.db_path(), today_sp, lambda: user)
+        try:
+            if request.method == "POST":
+                body = await request.json()
+                if not isinstance(body, dict):
+                    raise ValueError("corpo inválido")
+                if request.path_params.get("action") != "done":
+                    return JSONResponse(
+                        {"error": "ação desconhecida"}, status_code=404, headers=SECURITY_HEADERS
+                    )
+                if not isinstance(body.get("done"), bool):
+                    raise ValueError("done: true ou false")
+                await asyncio.to_thread(w.log_workout, body["done"], None, None, "botao")
+            data = await asyncio.to_thread(w.page)
+        except (ValueError, TypeError) as exc:  # KitchenError and WorkoutError are ValueErrors
+            return JSONResponse({"error": str(exc)}, status_code=400, headers=SECURITY_HEADERS)
+        return JSONResponse(data, headers=SECURITY_HEADERS)
+
     async def new_chat(request: Request) -> Response:
         try:
             user = await _user(request, state)
@@ -708,6 +733,8 @@ def create_app(
         Route("/api/kitchen/receipt", read_receipt, methods=["POST"]),
         Route("/api/water", water_view, methods=["GET", "POST"]),
         Route("/api/kitchen/{action}", kitchen_view, methods=["POST"]),
+        Route("/api/workout", workout_view),
+        Route("/api/workout/{action}", workout_view, methods=["POST"]),
         Route("/api/memory/{action}", memory_view, methods=["POST"]),
         Route("/api/push/subscribe", push_change, methods=["POST"]),
         Route("/api/push/unsubscribe", push_change, methods=["POST"]),

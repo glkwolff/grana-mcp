@@ -41,6 +41,8 @@ from grana_mcp.pipeline import recurring
 from grana_mcp.privacy.redact import display_text, sanitize_text
 from grana_mcp.store import db
 from grana_mcp.sync import today_sp
+from grana_mcp.workout import mcp as workout_mcp
+from grana_mcp.workout.service import WorkoutTools
 
 MAX_ROWS = 50  # hard cap for any list returned by a tool
 DEFAULT_TOP_N = 10
@@ -827,9 +829,9 @@ class GranaTools:
         with self._conn() as conn:
             text = context.build(conn, today, cards, viewer or self._actor())
         kitchen = context.kitchen_lines(KitchenTools(self.db_path, self._today).kitchen_status())
-        if kitchen:
-            body, tail = text.rsplit("\n", 1)
-            text = "\n".join([body, *kitchen, tail])
+        workout = context.workout_lines(WorkoutTools(self.db_path, self._today).workout_week())
+        body, tail = text.rsplit("\n", 1)
+        text = "\n".join([body, *kitchen, *workout, tail])
         return {"text": text, "note": UNTRUSTED, "summary": text.splitlines()[0]}
 
     def overview(self, period: PeriodArg = "this_month") -> dict[str, Any]:
@@ -1211,6 +1213,7 @@ def build_server(
             tools.db_path, today, GranaTools._actor, fetch or _price_source(), places.overpass
         ),
     )
+    workout_mcp.register(server, WorkoutTools(tools.db_path, today, GranaTools._actor))
 
     if os.environ.get(DEVICE_ENV) == "1":
         _register_device_tools(server)

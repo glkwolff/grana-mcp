@@ -259,12 +259,12 @@ function Diary({ d, planned, busy, act, onAsk }) {
   );
 }
 
-function Score({ s, last }) {
+export function Score({ s, last, sub = "os dois somam juntos" }) {
   const pct = s.max_so_far ? Math.round((s.points / s.max_so_far) * 100) : 0;
   const diff = s.points - last;
   return (
     <section class="card">
-      <header class="card-head"><h2>Placar da semana</h2><span class="muted small">os dois somam juntos</span></header>
+      <header class="card-head"><h2>Placar da semana</h2><span class="muted small">{sub}</span></header>
       <div class="score">
         <span class="big num">{s.points}</span>
         <span class="muted small">de {s.max_so_far} possíveis até hoje · semana passada {last}{diff > 0 ? ` (+${diff} 🎉)` : ""}</span>

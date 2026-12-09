@@ -10,6 +10,7 @@ import { Memory } from "./Memory.jsx";
 import { Notify, registerServiceWorker } from "./Notify.jsx";
 import "./styles.css";
 import { watchUpdates } from "./update.js";
+import { Workout } from "./Workout.jsx";
 
 function Login({ onLogin, error }) {
   const [value, setValue] = useState("");
@@ -48,7 +49,7 @@ registerServiceWorker();
 
 // A notification can open a category: https://host/#cat=Mercado
 const startCategory = location.hash.startsWith("#cat=") ? decodeURIComponent(location.hash.slice(5)) : null;
-const startTab = location.hash === "#cozinha" ? "kitchen" : "board";
+const startTab = { "#cozinha": "kitchen", "#treino": "workout" }[location.hash] || "board";
 if (startCategory || startTab !== "board") history.replaceState(null, "", location.pathname);
 
 // Login by link: http://host:8765/#token=... (the hash never reaches the server).
@@ -122,7 +123,7 @@ function App() {
     if (detail) history.back();
     setTab(t);
     if (t === "board") loadBoard();
-    if (t === "insights" || t === "kitchen") setRefresh((r) => r + 1);
+    if (t === "insights" || t === "kitchen" || t === "workout") setRefresh((r) => r + 1);
   };
   const unauthorized = () => logout("");
   const openThread = (id) => getJSON(`/api/chats/${encodeURIComponent(id)}`)
@@ -160,6 +161,11 @@ function App() {
             <Kitchen onAsk={askFromBoard} onUnauthorized={unauthorized} refresh={refresh} />
           </div>
         )}
+        {tab === "workout" && (
+          <div class={detail ? "pane hidden" : "pane"}>
+            <Workout onAsk={askFromBoard} onUnauthorized={unauthorized} refresh={refresh} />
+          </div>
+        )}
         <div class={tab === "chat" && !detail ? "pane" : "pane hidden"}>
           <Chat
             messages={messages}
@@ -184,6 +190,10 @@ function App() {
         <button role="tab" aria-selected={tab === "kitchen"} class={tab === "kitchen" ? "active" : ""} onClick={() => go("kitchen")}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v8a3 3 0 0 0 2 2.8V22h2v-9.2A3 3 0 0 0 13 10V2h-1.5v6h-1V2h-1v6h-1V2zm9 0c-1.7 0-3 2.2-3 5v6h2v9h2V2z" fill="currentColor" /></svg>
           Cozinha
+        </button>
+        <button role="tab" aria-selected={tab === "workout"} class={tab === "workout" ? "active" : ""} onClick={() => go("workout")}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10h2V7h3v10H4v-3H2zm18 0V7h-3v10h3v-3h2v-4zM8 11h8v2H8z" fill="currentColor" /></svg>
+          Treino
         </button>
         <button role="tab" aria-selected={tab === "chat"} class={tab === "chat" ? "active" : ""} onClick={() => go("chat")}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H7l-3 3z" fill="currentColor" /></svg>
