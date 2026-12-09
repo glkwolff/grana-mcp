@@ -191,6 +191,23 @@ def analyze(
         "missing": round(missing, 3),
         "extension_ref": round(ref, 1),
         "reps": reps,
+        "series": series(elbow, fps),
+    }
+
+
+MAX_SERIES = 300  # points of the angle curve sent back for the chart
+
+
+def series(values: smooth.Signal, fps: float) -> dict[str, list[Any]]:
+    """The smoothed joint angle over time for the chart, at most MAX_SERIES points evenly
+    picked, gaps skipped. Sent back to the phone only: never stored."""
+    points = [(i, v) for i, v in enumerate(values) if v is not None]
+    if len(points) > MAX_SERIES:
+        step = (len(points) - 1) / (MAX_SERIES - 1)
+        points = [points[round(k * step)] for k in range(MAX_SERIES)]
+    return {
+        "t_ms": [round(i * 1000 / fps) for i, _ in points],
+        "angle": [round(v, 2) for _, v in points],
     }
 
 

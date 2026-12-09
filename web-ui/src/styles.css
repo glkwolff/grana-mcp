@@ -397,3 +397,11 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .next-tips { list-style: none; padding: 0; margin: 0; }
 .next-tips > li { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .next-tips ol { margin: 4px 0 0; padding-left: 20px; }
+.set-chart { width: 100%; height: auto; display: block; margin: 4px 0 8px; color: var(--muted, #888); }
+.set-chart .rep-mark { cursor: pointer; }
+.set-chart .rep-mark line { stroke-width: 1; stroke-dasharray: 2 2; }
+.set-chart .rep-mark text { font-size: 10px; font-weight: 600; }
+.set-chart .rep-ok line { stroke: var(--accent); }
+.set-chart .rep-ok text { fill: var(--accent); }
+.set-chart .rep-flag line { stroke: var(--over); }
+.set-chart .rep-flag text { fill: var(--over); }

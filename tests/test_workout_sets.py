@@ -276,3 +276,19 @@ def test_next_session_card(conn: sqlite3.Connection) -> None:
 def test_no_plan_no_next_session(conn: sqlite3.Connection) -> None:
     assert wt(actor="ana").page()["next_session"] is None
     assert wt(actor=None).page()["next_session"] is None
+
+
+def test_the_chart_series_is_returned_but_never_stored(conn: sqlite3.Connection) -> None:
+    got = wt(actor="ana").analyze_set(payload(Curl()))
+    series = got["series"]
+    assert len(series["t_ms"]) == len(series["angle"]) > 100
+    # Values in the middle of a movement (2 decimals, not 0) can't match the stored per-rep
+    # metrics (1 decimal): none of them may show up anywhere in the database.
+    probes = [f"{a:.2f}" for a in series["angle"][20:80] if f"{a:.2f}"[-1] != "0"][:20]
+    assert probes
+    dump = config.db_path().read_bytes().decode("latin-1")
+    for (table,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
+        for line in conn.execute(f"SELECT * FROM {table}"):  # noqa: S608 - names from sqlite
+            text = json.dumps(line, default=str)
+            assert not any(p in text for p in probes), table
+    assert not any(p in dump for p in probes)

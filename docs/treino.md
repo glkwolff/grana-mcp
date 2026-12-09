@@ -111,7 +111,8 @@ No card "Hoje", um exercício do plano com análise (por enquanto só a rosca co
    - Depois da análise, as regras que dispararam viram até 3 dicas, ordenadas por (reps afetadas × prioridade), com desempate pela ordem no TOML. Sem LLM; sem alerta, sem dica.
    - O card "Próximo treino" (só para a própria pessoa) mostra, para cada exercício com análise do próximo dia do plano, as dicas da última série dela daquele exercício ou de uma variante.
    - As dicas são calculadas na hora a partir das flags guardadas, sem tabela nova. Sem alerta, aparece "Nada a corrigir na última série". Regras ignoradas por uma variante não viram dica.
-9. **Rótulos (Fase 5):** em cada série, "Como foi essa série?": boa / ruim / roubei de propósito / não sei. Toque de novo para limpar. Os rótulos alimentam a calibração (`scripts/workout_eval.py`) e a referência de extensão da pessoa.
+9. **Gráfico da série.** A resposta da análise traz a curva do ângulo do cotovelo (suavizada, no máximo 300 pontos, tempo em ms). A tela desenha a curva abaixo do vídeo, com uma marca por repetição (verde sem alerta, vermelha com alerta) que aparece uma a uma; tocar numa repetição leva o vídeo ao começo dela. A curva só existe na resposta: **não é gravada** em nenhuma tabela (há teste conferindo isso).
+10. **Rótulos (Fase 5):** em cada série, "Como foi essa série?": boa / ruim / roubei de propósito / não sei. Toque de novo para limpar. Os rótulos alimentam a calibração (`scripts/workout_eval.py`) e a referência de extensão da pessoa.
 
 Testes: `tests/workout_synth.py` gera uma rosca sintética e as variantes. A correta não dispara alerta; cada uma destas dispara exatamente o seu: (a) pouca extensão, (b) ombro, (c) tronco. Também são cobertos o (d) vídeo em pé, quadros faltando, 30 fps, repetições rápidas, vídeo de frente e braço invisível.
 
@@ -149,3 +150,5 @@ Roteiro sugerido: filmar ~20 séries de rosca, metade certa e metade roubando de
 8. Com a rosca no plano de hoje: "🎥 filmar uma série", gravar de lado ~8 repetições corretas. Esperar 8 repetições sem alerta, "+1 pt" e o esqueleto acompanhando o corpo no vídeo. Repetir roubando de propósito (cotovelo para a frente, balançar o tronco, descer pela metade) e rotular "roubei de propósito"; rotular as corretas como "boa".
 9. Filmar de frente: deve pedir para filmar de lado. Filmar com o celular na diagonal (~45°): deve pedir "Deixe bem de lado e grave de novo". Terceira série no mesmo dia: "0 pt, já contaram 2".
 10. Depois de uma série com alerta, num dia em que o plano tem rosca também em outro dia: o card "Próximo treino" mostra até 3 dicas da última série. Com uma série sem alerta, mostra "Nada a corrigir na última série".
+11. Depois de filmar: o gráfico aparece abaixo do vídeo, com as repetições surgindo uma a uma. Tocar na repetição 2: o vídeo vai para o começo dela. Conferir que o número de marcas bate com o número de repetições contado.
+12. Escolher "Rosca com halteres (roubada de propósito)" no seletor e roubar no ombro e no tronco: não devem aparecer esses dois alertas (a extensão incompleta continua valendo).

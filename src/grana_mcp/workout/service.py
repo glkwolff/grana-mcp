@@ -307,7 +307,7 @@ class WorkoutTools:
             item = next(x for x in sets.mine(conn, pid) if x["id"] == set_id)
         bonus = planned and len(counted) <= score.FILMED_CAP
         tips = rules.next_session_tips(item["reps"], ex["rules"])
-        out = {**self._present(item), "next_session": tips}
+        out = {**self._present(item), "next_session": tips, "series": result["series"]}
         points = score.PTS_FILMED if bonus else 0
         if bonus and score.CLEAN_POINTS and not out["flagged"]:
             points += score.PTS_CLEAN

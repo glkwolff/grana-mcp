@@ -194,3 +194,18 @@ def test_a_declared_variant_does_not_flag_what_it_ignores() -> None:
     lazy = Curl(extension=130, shoulder_forward=40)  # what it doesn't ignore still flags
     got = analysis.analyze("rosca_halter_roubada", frames(lazy), 15, lazy.width, lazy.height)
     assert flags(got) == {"extensao_incompleta"}
+
+
+def test_series_for_the_chart() -> None:
+    result = run(Curl())
+    s = result["series"]
+    assert 0 < len(s["t_ms"]) == len(s["angle"]) <= analysis.MAX_SERIES
+    assert all(a < b for a, b in zip(s["t_ms"], s["t_ms"][1:], strict=False))
+    assert 40 < min(s["angle"]) < max(s["angle"]) < 175
+    long = Curl(reps=25, fps=30)  # 1530 frames: downsampled
+    s = run(long)["series"]
+    assert len(s["t_ms"]) == analysis.MAX_SERIES
+    assert s["t_ms"][0] == 0 and s["t_ms"][-1] == round((long.reps * long.period + 1) * 1000) - 33
+    assert all(a < b for a, b in zip(s["t_ms"], s["t_ms"][1:], strict=False))
+    gaps = analysis.series([None, 10.0, None, 30.0], 10)
+    assert gaps == {"t_ms": [100, 300], "angle": [10.0, 30.0]}
