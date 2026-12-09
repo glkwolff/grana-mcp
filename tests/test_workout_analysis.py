@@ -75,7 +75,7 @@ def test_personal_reference_replaces_the_default() -> None:
 @pytest.mark.parametrize(
     ("curl", "message"),
     [
-        (Curl(view="front"), "Filme de lado"),
+        (Curl(turn=90), "Filme de lado"),
         (Curl(drop=0.45), "sumiu em"),
         (Curl(drop=1.0), "Não encontrei ninguém"),
         (Curl(extension=60), "Não encontrei repetições"),  # the arm barely moves
@@ -131,3 +131,81 @@ def test_rules_engine() -> None:
     ]
     assert "cotovelo" in rules.text("rosca_halter", "ombro_ajudando")
     assert rules.text("rosca_halter", "outra") == "outra"
+
+
+def test_camera_ratio_follows_the_body_turn() -> None:
+    def ratio(turn: float) -> float:
+        c = Curl(turn=turn)
+        got = analysis.camera_ratio(frames(c), c.width, c.height)
+        assert got is not None
+        return got
+
+    assert ratio(0) < 0.1 < 0.3 < ratio(30) < ratio(45) < 0.7 < ratio(90)
+    assert analysis.camera_ratio([None, None], 1280, 720) is None
+
+
+@pytest.mark.parametrize(
+    ("turn", "message"),
+    [
+        (0, None),
+        (10, None),
+        (45, "Parece que o celular ficou na diagonal. Deixe bem de lado e grave de novo."),
+        (90, "Filme de lado: de frente"),
+    ],
+)
+def test_a_side_view_exercise_refuses_diagonal_and_front(turn: float, message: str | None) -> None:
+    if message is None:
+        assert len(run(Curl(turn=turn))["reps"]) == 8
+    else:
+        with pytest.raises(AnalysisError, match=message):
+            run(Curl(turn=turn))
+
+
+def test_a_front_view_exercise_wants_the_opposite() -> None:
+    front = {**rules.exercises()["rosca_halter"], "view": "frontal"}
+    back = {**front, "view": "costas"}
+
+    def ratio(turn: float) -> float | None:
+        c = Curl(turn=turn)
+        return analysis.camera_ratio(frames(c), c.width, c.height)
+
+    assert analysis.camera_problem(front, ratio(90)) is None
+    assert analysis.camera_problem(front, ratio(0)) == (
+        "Filme de frente: de lado não dá para ver esse movimento."
+    )
+    assert "Deixe bem de frente" in (analysis.camera_problem(front, ratio(45)) or "")
+    assert "Filme de costas" in (analysis.camera_problem(back, ratio(0)) or "")
+    assert analysis.camera_problem(front, None) is None
+
+
+def test_filming_hint_comes_from_the_view() -> None:
+    assert rules.filming("rosca_halter") == {
+        "view": "lateral",
+        "hint": "Filme de lado, com o corpo inteiro no quadro e boa luz.",
+    }
+
+
+def test_a_declared_variant_does_not_flag_what_it_ignores() -> None:
+    c = Curl(shoulder_forward=40, trunk_lean=18)
+    base = analysis.analyze("rosca_halter", frames(c), c.fps, c.width, c.height)
+    cheat = analysis.analyze("rosca_halter_roubada", frames(c), c.fps, c.width, c.height)
+    assert flags(base) == {"ombro_ajudando", "tronco_balancando"}
+    assert flags(cheat) == set() and cheat["exercise"] == "rosca_halter_roubada"
+    lazy = Curl(extension=130, shoulder_forward=40)  # what it doesn't ignore still flags
+    got = analysis.analyze("rosca_halter_roubada", frames(lazy), 15, lazy.width, lazy.height)
+    assert flags(got) == {"extensao_incompleta"}
+
+
+def test_series_for_the_chart() -> None:
+    result = run(Curl())
+    s = result["series"]
+    assert 0 < len(s["t_ms"]) == len(s["angle"]) <= analysis.MAX_SERIES
+    assert all(a < b for a, b in zip(s["t_ms"], s["t_ms"][1:], strict=False))
+    assert 40 < min(s["angle"]) < max(s["angle"]) < 175
+    long = Curl(reps=25, fps=30)  # 1530 frames: downsampled
+    s = run(long)["series"]
+    assert len(s["t_ms"]) == analysis.MAX_SERIES
+    assert s["t_ms"][0] == 0 and s["t_ms"][-1] == round((long.reps * long.period + 1) * 1000) - 33
+    assert all(a < b for a, b in zip(s["t_ms"], s["t_ms"][1:], strict=False))
+    gaps = analysis.series([None, 10.0, None, 30.0], 10)
+    assert gaps == {"t_ms": [100, 300], "angle": [10.0, 30.0]}

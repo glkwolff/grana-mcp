@@ -45,17 +45,61 @@ export function SetResult({ set, calibrating }) {
           </li>
         ))}
       </ol>
+      {set.next_session?.length > 0 && (
+        <div class="small">
+          <strong>Na próxima série:</strong>
+          <ol>{set.next_session.map((t) => <li key={t}>{t}</li>)}</ol>
+        </div>
+      )}
       {calibrating && <p class="muted small">Os alertas estão em calibração: são só para você e ainda não valem ponto.</p>}
     </div>
   );
 }
 
-export function FilmSet({ pose, exercise, name, post, onDone, onClose, calibrating }) {
+// The elbow angle over the set (from the analysis, never stored), one mark per rep: green
+// when clean, red with an alert. Tapping a rep seeks the video to its start. Reps show up
+// one by one, as a simple animation over a result that is already complete.
+export function SetChart({ series, reps, onSeek }) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    setShown(0);
+    const id = setInterval(() => setShown((n) => (n >= reps.length ? n : n + 1)), 150);
+    return () => clearInterval(id);
+  }, [series, reps]);
+  if (!series?.t_ms?.length) return null;
+  const W = 300, H = 80, PAD = 6;
+  const tMax = Math.max(series.t_ms[series.t_ms.length - 1], 1);
+  const lo = Math.min(...series.angle), hi = Math.max(...series.angle);
+  const x = (ms) => (ms / tMax) * W;
+  const y = (a) => H - PAD - ((a - lo) / Math.max(hi - lo, 1)) * (H - 2 * PAD);
+  const until = shown >= reps.length ? tMax : (reps[shown]?.start ?? 0) * 1000;
+  const path = series.t_ms
+    .map((t, i) => (t <= until ? `${i ? "L" : "M"}${x(t).toFixed(1)},${y(series.angle[i]).toFixed(1)}` : ""))
+    .join("");
+  return (
+    <svg class="set-chart" viewBox={`0 0 ${W} ${H + 14}`} role="img" aria-label="Ângulo do cotovelo durante a série">
+      <path d={path} fill="none" stroke="currentColor" stroke-width="1.5" />
+      {reps.slice(0, shown).map((r) => {
+        const cls = r.flags.length ? "rep-flag" : "rep-ok";
+        return (
+          <g key={r.n} class={`rep-mark ${cls}`} onClick={() => onSeek(r.start)}>
+            <line x1={x(r.start * 1000)} x2={x(r.start * 1000)} y1="0" y2={H} />
+            <rect x={x(r.start * 1000)} y="0" width={Math.max(x((r.end - r.start) * 1000), 8)} height={H + 14} fill="transparent" />
+            <text x={x(r.start * 1000) + 2} y={H + 11}>{r.n}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+export function FilmSet({ pose, exercise, name, filming, post, onDone, onClose, calibrating }) {
   const [step, setStep] = useState("intro"); // intro | working | done
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
   const [src, setSrc] = useState(null);
+  const [chosen, setChosen] = useState(exercise); // the base exercise or a declared variant
   const run = useRef(null); // {frames, width, height} kept only for the overlay
   const videoEl = useRef(null);
   const canvas = useRef(null);
@@ -73,7 +117,7 @@ export function FilmSet({ pose, exercise, name, post, onDone, onClose, calibrati
       const r = await analyze(landmarker, video, { fps: FPS, method: "seek", onProgress: setProgress });
       const frames = r.frames.map((f) => (f.points ? f.points.map((p) => p.map(round)) : null));
       run.current = { frames, width: r.width, height: r.height };
-      const data = await post("/api/workout/analyze", { exercise, fps: FPS, width: r.width, height: r.height, frames });
+      const data = await post("/api/workout/analyze", { exercise: chosen, fps: FPS, width: r.width, height: r.height, frames });
       setResult(data.set);
       setSrc(URL.createObjectURL(file));
       setStep("done");
@@ -112,10 +156,20 @@ export function FilmSet({ pose, exercise, name, post, onDone, onClose, calibrati
       {step === "intro" && (
         <>
           <ul class="small muted rules">
-            <li>Filme de lado, com o corpo inteiro no quadro e boa luz.</li>
+            <li>{filming?.hint || "Filme com o corpo inteiro no quadro e boa luz."}</li>
             <li>Celular parado (apoiado), uma série só, até 1 minuto.</li>
             <li>O vídeo não sai do seu celular: a análise roda aqui. O grana recebe só a posição de 12 pontos do corpo e guarda só as medidas de cada repetição.</li>
           </ul>
+          {filming?.variants?.length > 0 && (
+            <fieldset class="variant-pick">
+              <legend class="small">Como vai ser a série?</legend>
+              {[{ key: exercise, name: filming.name }, ...filming.variants].map((v) => (
+                <label key={v.key} class="small">
+                  <input type="radio" name="variant" checked={chosen === v.key} onChange={() => setChosen(v.key)} /> {v.name}
+                </label>
+              ))}
+            </fieldset>
+          )}
           {pose?.available ? (
             <label class="primary wide file-button">Escolher ou gravar o vídeo
               <input type="file" accept="video/*" capture="environment" hidden onChange={(e) => choose(e.currentTarget.files[0])} />
@@ -137,6 +191,8 @@ export function FilmSet({ pose, exercise, name, post, onDone, onClose, calibrati
             <video ref={videoEl} src={src} controls playsInline muted onTimeUpdate={draw} onSeeked={draw} onLoadedData={draw} />
             <canvas ref={canvas} />
           </div>
+          <SetChart series={result.series} reps={result.reps}
+            onSeek={(t) => { if (videoEl.current) { videoEl.current.currentTime = t; draw(); } }} />
           <SetResult set={result} calibrating={calibrating} />
         </>
       )}

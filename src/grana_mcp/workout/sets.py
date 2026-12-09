@@ -146,6 +146,21 @@ def mine(conn: sqlite3.Connection, pid: str) -> list[dict[str, Any]]:
     ]
 
 
+def last_set(conn: sqlite3.Connection, pid: str, exercises: list[str]) -> dict[str, Any] | None:
+    """The person's latest set of any of ``exercises`` (an exercise and its variants)."""
+    if not exercises:
+        return None
+    marks = ", ".join("?" * len(exercises))
+    row = conn.execute(
+        f"SELECT id, day, exercise FROM workout_set WHERE person_id = ? "  # noqa: S608 - marks
+        f"AND exercise IN ({marks}) ORDER BY id DESC LIMIT 1",
+        (pid, *exercises),
+    ).fetchone()
+    if row is None:
+        return None
+    return {"id": row[0], "day": row[1], "exercise": row[2], "reps": reps(conn, int(row[0]))}
+
+
 def filmed(conn: sqlite3.Connection, since: date, until: date) -> dict[str, dict[str, list[bool]]]:
     """person id -> day -> for each set filmed of a planned exercise (in order): no flags?"""
     out: dict[str, dict[str, list[bool]]] = {}

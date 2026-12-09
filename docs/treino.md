@@ -88,6 +88,7 @@ No card "Hoje", um exercício do plano com análise (por enquanto só a rosca co
    - interpola falhas de até 0,3 s e suaviza;
    - conta as repetições pelo ângulo do cotovelo, que precisa variar ≥ 30° e durar ≥ 0,4 s;
    - mede três coisas: a extensão no fim, o quanto o braço sai do lado do tronco e o quanto o tronco balança.
+   - **Câmera:** cada exercício declara onde o celular fica (`view`: `lateral`, `frontal` ou `costas`), e a instrução de filmagem vem daí. A análise mede a mediana do clipe da distância horizontal entre os ombros dividida pelo comprimento do tronco: perto de 0 é de lado, alto é de frente ou de costas, e no meio é diagonal. Os limites ficam em `[rosca_halter.camera]` (`side_max = 0.25`, `front_min = 0.7`), ambos chute inicial, não calibrado. Um exercício `lateral` recusa a diagonal ("Parece que o celular ficou na diagonal. Deixe bem de lado e grave de novo.") e a frente; um `frontal` ou `costas` recusa o lado e a diagonal.
 4. **Alertas** (`workout/exercises.toml`, `rules_version = 1`). **Todos os limites são chute inicial, não calibrado:**
 
 | Alerta | Quando |
@@ -96,6 +97,7 @@ No card "Hoje", um exercício do plano com análise (por enquanto só a rosca co
 | `ombro_ajudando` | o braço se afasta do tronco mais de 25° durante a repetição |
 | `tronco_balancando` | a inclinação do tronco varia mais de 10° durante a repetição |
 
+   - **Variantes declaradas:** um movimento feito de um jeito de propósito, por exemplo a `rosca_halter_roubada`. A variante herda tudo da rosca e desliga regras (`ignores`); não pode mudar limites, e a herança tem um nível só, conferido ao carregar o TOML. A pessoa escolhe a variante antes de filmar ("Como vai ser a série?"). A variante nunca é detectada sozinha. Para o plano e para o bônus, ela conta como a rosca. Com o `CLEAN_POINTS` ligado, as regras ignoradas simplesmente não contam. A referência de extensão é por exercício gravado: a variante não usa as séries "boa" da rosca normal.
 5. **O que fica guardado:** a série (dia, lado, quadros, % faltando, referência usada, se era do plano, rótulo) e, por repetição, as medidas e os alertas (`workout_set`, `workout_rep`, migration 0023).
    - Os pontos do corpo são descartados depois da análise; não existe coluna para eles e os logs têm só contagens e ids.
    - Um teste procura um valor-sentinela em todas as tabelas, no arquivo do banco e nos logs.
@@ -105,7 +107,12 @@ No card "Hoje", um exercício do plano com análise (por enquanto só a rosca co
 7. **Pontos:** a série ganha o bônus quando a rosca está no plano **daquele dia**. Isso é guardado no momento da filmagem.
    - Filmar uma série do plano também marca o dia como treinado (origem `video`), sem trocar uma marcação que já existia.
    - Apagar a série não desmarca o dia: use "desfazer".
-8. **Rótulos (Fase 5):** em cada série, "Como foi essa série?": boa / ruim / roubei de propósito / não sei. Toque de novo para limpar. Os rótulos alimentam a calibração (`scripts/workout_eval.py`) e a referência de extensão da pessoa.
+8. **Próxima sessão: até 3 coisas.** Cada regra tem `priority` e `tip` (dica curta, no imperativo).
+   - Depois da análise, as regras que dispararam viram até 3 dicas, ordenadas por (reps afetadas × prioridade), com desempate pela ordem no TOML. Sem LLM; sem alerta, sem dica.
+   - O card "Próximo treino" (só para a própria pessoa) mostra, para cada exercício com análise do próximo dia do plano, as dicas da última série dela daquele exercício ou de uma variante.
+   - As dicas são calculadas na hora a partir das flags guardadas, sem tabela nova. Sem alerta, aparece "Nada a corrigir na última série". Regras ignoradas por uma variante não viram dica.
+9. **Gráfico da série.** A resposta da análise traz a curva do ângulo do cotovelo (suavizada, no máximo 300 pontos, tempo em ms). A tela desenha a curva abaixo do vídeo, com uma marca por repetição (verde sem alerta, vermelha com alerta) que aparece uma a uma; tocar numa repetição leva o vídeo ao começo dela. A curva só existe na resposta: **não é gravada** em nenhuma tabela (há teste conferindo isso).
+10. **Rótulos (Fase 5):** em cada série, "Como foi essa série?": boa / ruim / roubei de propósito / não sei. Toque de novo para limpar. Os rótulos alimentam a calibração (`scripts/workout_eval.py`) e a referência de extensão da pessoa.
 
 Testes: `tests/workout_synth.py` gera uma rosca sintética e as variantes. A correta não dispara alerta; cada uma destas dispara exatamente o seu: (a) pouca extensão, (b) ombro, (c) tronco. Também são cobertos o (d) vídeo em pé, quadros faltando, 30 fps, repetições rápidas, vídeo de frente e braço invisível.
 
@@ -141,4 +148,7 @@ Roteiro sugerido: filmar ~20 séries de rosca, metade certa e metade roubando de
 6. Com a outra pessoa da casa: ela vê o plano, os dias feitos, a nota e a sequência de todos, mas o botão só marca o treino dela.
 7. Conferir no celular (PWA instalado) que as cinco abas cabem na barra de baixo.
 8. Com a rosca no plano de hoje: "🎥 filmar uma série", gravar de lado ~8 repetições corretas. Esperar 8 repetições sem alerta, "+1 pt" e o esqueleto acompanhando o corpo no vídeo. Repetir roubando de propósito (cotovelo para a frente, balançar o tronco, descer pela metade) e rotular "roubei de propósito"; rotular as corretas como "boa".
-9. Filmar de frente: deve pedir para filmar de lado. Terceira série no mesmo dia: "0 pt, já contaram 2".
+9. Filmar de frente: deve pedir para filmar de lado. Filmar com o celular na diagonal (~45°): deve pedir "Deixe bem de lado e grave de novo". Terceira série no mesmo dia: "0 pt, já contaram 2".
+10. Depois de uma série com alerta, num dia em que o plano tem rosca também em outro dia: o card "Próximo treino" mostra até 3 dicas da última série. Com uma série sem alerta, mostra "Nada a corrigir na última série".
+11. Depois de filmar: o gráfico aparece abaixo do vídeo, com as repetições surgindo uma a uma. Tocar na repetição 2: o vídeo vai para o começo dela. Conferir que o número de marcas bate com o número de repetições contado.
+12. Escolher "Rosca com halteres (roubada de propósito)" no seletor e roubar no ombro e no tronco: não devem aparecer esses dois alertas (a extensão incompleta continua valendo).

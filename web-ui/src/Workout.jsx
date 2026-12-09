@@ -60,6 +60,7 @@ export function Workout({ onAsk, onUnauthorized, refresh }) {
               <ExerciseList items={me.today.exercises} onFilm={(e) => setFilm({ exercise: e.analysis, name: e.exercise })} />
               {film && (
                 <FilmSet key={film.exercise} pose={data.pose} exercise={film.exercise} name={film.name} post={post}
+                  filming={data.analyses?.[film.exercise]}
                   calibrating={!data.clean_points} onDone={setData} onClose={() => setFilm(null)} />
               )}
               {me.done_today ? (
@@ -75,6 +76,28 @@ export function Workout({ onAsk, onUnauthorized, refresh }) {
             <p class="empty-hint">Você ainda não tem um plano de treino. {" "}
               <button class="link" onClick={() => onAsk(ASK_PLAN)}>combinar o plano no chat</button></p>
           )}
+        </section>
+      )}
+
+      {data.next_session?.items.length > 0 && (
+        <section class="card">
+          <header class="card-head">
+            <h2>Próximo treino</h2>
+            <span class="muted small">{data.next_session.in_days === 1 ? "amanhã" : data.next_session.day}{data.next_session.name ? ` · ${data.next_session.name}` : ""} · só você vê</span>
+          </header>
+          <ul class="next-tips">
+            {data.next_session.items.map((it) => (
+              <li key={it.exercise}>
+                <strong>{it.exercise}</strong>
+                <span class="muted small"> · da última série ({it.set_day.slice(8, 10)}/{it.set_day.slice(5, 7)})</span>
+                {it.tips.length ? (
+                  <ol class="small">{it.tips.map((t) => <li key={t}>{t}</li>)}</ol>
+                ) : (
+                  <p class="small muted">Nada a corrigir na última série.</p>
+                )}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

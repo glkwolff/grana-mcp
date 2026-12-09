@@ -297,14 +297,17 @@ class WorkoutTools:
                 (d for d in plan.plans(conn).get(pid, []) if d["weekday"] == today.weekday()),
                 None,
             )
-            planned = day is not None and any(e["analysis"] == exercise for e in day["exercises"])
+            # A declared variant counts as its base exercise for the plan.
+            base = rules.base_of(exercise)
+            planned = day is not None and any(e["analysis"] == base for e in day["exercises"])
             set_id = sets.save(conn, pid, today, result, planned)
             if planned:
                 store.set_session(conn, pid, today, True, "video", self.actor())
             counted = sets.filmed(conn, today, today).get(pid, {}).get(today.isoformat(), [])
             item = next(x for x in sets.mine(conn, pid) if x["id"] == set_id)
         bonus = planned and len(counted) <= score.FILMED_CAP
-        out = self._present(item)
+        tips = rules.next_session_tips(item["reps"], ex["rules"])
+        out = {**self._present(item), "next_session": tips, "series": result["series"]}
         points = score.PTS_FILMED if bonus else 0
         if bonus and score.CLEAN_POINTS and not out["flagged"]:
             points += score.PTS_CLEAN
@@ -324,6 +327,36 @@ class WorkoutTools:
         with self._conn() as conn:
             sets.label(conn, self._me(conn), set_id, value)
 
+    @staticmethod
+    def _next_session(
+        conn: sqlite3.Connection, pid: str, days: list[dict[str, Any]], today: date
+    ) -> dict[str, Any] | None:
+        """The person's next planned day after today and, for each exercise with a video
+        analysis, up to 3 things to fix from their own last set of it (or of a variant).
+        Computed from the stored flags each time; only for the person themselves."""
+        by_weekday = {d["weekday"]: d for d in days}
+        ahead = next((i for i in range(1, 8) if (today.weekday() + i) % 7 in by_weekday), None)
+        if ahead is None:
+            return None
+        day = by_weekday[(today.weekday() + ahead) % 7]
+        items = []
+        for e in day["exercises"]:
+            if not e["analysis"]:
+                continue
+            last = sets.last_set(conn, pid, [e["analysis"], *rules.variants(e["analysis"])])
+            ex = rules.get(last["exercise"]) if last else None
+            if last is None or ex is None:
+                continue
+            items.append(
+                {
+                    "exercise": e["exercise"],
+                    "set_day": last["day"],
+                    "set_name": ex["name"],
+                    "tips": rules.next_session_tips(last["reps"], ex["rules"]),
+                }
+            )
+        return {"day": day["day"], "name": day["name"], "in_days": ahead, "items": items}
+
     # --- web page ---
 
     def page(self) -> dict[str, Any]:
@@ -340,6 +373,7 @@ class WorkoutTools:
                 me = None
             mine = [self._present(x) for x in sets.mine(conn, me)] if me else []
             film = sets.filmed(conn, mon, today)
+            upcoming = self._next_session(conn, me, plans.get(me, []), today) if me else None
         people = []
         for p in week["people"]:
             days = plans[p["id"]]
@@ -375,6 +409,19 @@ class WorkoutTools:
             "today": today.isoformat(),
             "pose": model.status(),
             "my_sets": mine,
+            "next_session": upcoming,
+            "analyses": {
+                key: {
+                    "name": ex["name"],
+                    **rules.filming(key),
+                    "variants": [
+                        {"key": v, "name": rules.exercises()[v]["name"]}
+                        for v in rules.variants(key)
+                    ],
+                }
+                for key, ex in rules.exercises().items()
+                if ex["base"] == key
+            },
             "clean_points": score.CLEAN_POINTS,
             "week_score": week["week_score"],
             "last_week_points": week["last_week_points"],

@@ -82,6 +82,7 @@ def test_filming_a_planned_set(
     page = got["page"]
     ana = page["people"][0]
     assert page["my_sets"][0]["id"] == s["id"] and page["clean_points"] is False
+    assert page["analyses"]["rosca_halter"]["view"] == "lateral"
     assert ana["bonus"] == 1 and page["week_score"]["bonus"] == 1
     lines = {b["what"]: b for b in page["week_score"]["breakdown"]}
     assert lines["séries filmadas (bônus)"]["points"] == 1
@@ -143,7 +144,7 @@ def test_bad_requests(client: TestClient) -> None:
     assert r.status_code == 400 and r.json()["error"] == "corpo inválido"
     r = client.post("/api/workout/analyze", json={**body(), "fps": 99}, headers=h)
     assert r.status_code == 400 and "fps" in r.json()["error"]
-    r = client.post("/api/workout/analyze", json=body(Curl(view="front")), headers=h)
+    r = client.post("/api/workout/analyze", json=body(Curl(turn=90)), headers=h)
     assert r.status_code == 400 and "Filme de lado" in r.json()["error"]
     # A web user who isn't a person of the house can't film.
     r = client.post("/api/workout/analyze", json=body(), headers=headers("visita"))
@@ -230,3 +231,64 @@ def test_only_the_person_using_the_app_films(conn: sqlite3.Connection) -> None:
         wt(actor=None).analyze_set(payload(Curl()))
     last_week = wt(actor="ana", today=date(2026, 11, 18) + timedelta(days=7))
     assert last_week.page()["my_sets"] == []
+
+
+def test_a_variant_scores_as_the_planned_exercise(conn: sqlite3.Connection) -> None:
+    w = wt(actor="ana")
+    w.set_workout_plan("ana", [curl_day(w.today().weekday())])
+    got = w.analyze_set(payload(Curl(shoulder_forward=40), exercise="rosca_halter_roubada"))
+    assert got["planned"] is True and got["points"] == score.PTS_FILMED
+    assert got["flagged"] == 0 and got["name"] == "Rosca com halteres (roubada de propósito)"
+    page = w.page()
+    assert page["analyses"]["rosca_halter"]["variants"] == [
+        {"key": "rosca_halter_roubada", "name": "Rosca com halteres (roubada de propósito)"}
+    ]
+    assert "rosca_halter_roubada" not in page["analyses"]
+    assert page["week_score"]["bonus"] == 1
+
+
+def test_next_session_card(conn: sqlite3.Connection) -> None:
+    ana, bia = wt(actor="ana"), wt(actor="bia")
+    today = ana.today()
+    tomorrow = (today.weekday() + 1) % 7
+    ana.set_workout_plan("ana", [curl_day(today.weekday()), curl_day(tomorrow)])
+    bia.set_workout_plan("bia", [curl_day(tomorrow)])
+    upcoming = ana.page()["next_session"]
+    assert (upcoming["in_days"], upcoming["name"], upcoming["items"]) == (1, "Braço", [])
+
+    got = ana.analyze_set(payload(Curl(extension=130, trunk_lean=18)))
+    assert got["next_session"] == [
+        "Estique o cotovelo até o fim na descida.",
+        "Fique com o tronco parado; se precisar, use menos peso.",
+    ]
+    item = ana.page()["next_session"]["items"][0]
+    assert item["exercise"] == "Rosca com halteres" and item["tips"] == got["next_session"]
+    # Bia never sees Ana's tips, and has none of her own.
+    assert bia.page()["next_session"]["items"] == []
+
+    # The latest set counts, variants included; ignored rules don't become tips.
+    cheat = ana.analyze_set(payload(Curl(trunk_lean=18), exercise="rosca_halter_roubada"))
+    assert cheat["next_session"] == []
+    item = ana.page()["next_session"]["items"][0]
+    assert item["tips"] == [] and item["set_name"].endswith("(roubada de propósito)")
+
+
+def test_no_plan_no_next_session(conn: sqlite3.Connection) -> None:
+    assert wt(actor="ana").page()["next_session"] is None
+    assert wt(actor=None).page()["next_session"] is None
+
+
+def test_the_chart_series_is_returned_but_never_stored(conn: sqlite3.Connection) -> None:
+    got = wt(actor="ana").analyze_set(payload(Curl()))
+    series = got["series"]
+    assert len(series["t_ms"]) == len(series["angle"]) > 100
+    # Values in the middle of a movement (2 decimals, not 0) can't match the stored per-rep
+    # metrics (1 decimal): none of them may show up anywhere in the database.
+    probes = [f"{a:.2f}" for a in series["angle"][20:80] if f"{a:.2f}"[-1] != "0"][:20]
+    assert probes
+    dump = config.db_path().read_bytes().decode("latin-1")
+    for (table,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
+        for line in conn.execute(f"SELECT * FROM {table}"):  # noqa: S608 - names from sqlite
+            text = json.dumps(line, default=str)
+            assert not any(p in text for p in probes), table
+    assert not any(p in dump for p in probes)

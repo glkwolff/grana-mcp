@@ -27,6 +27,20 @@ nossa estão marcados como tal em `guidelines.toml`. Você não pesquisa artigos
   2023 e 2025)
 - **Equipamento:** elásticos, peso corporal e treino em casa também funcionam. (ACSM 2026)
 
+## O que não vira alerta nem tira ponto
+
+A análise de vídeo só sinaliza o que está em `exercises.toml`. Estes pontos ficam de fora de
+propósito, porque a evidência não sustenta:
+
+- **Cadência:** repetições de 0,5 a 8 s geram hipertrofia parecida. A duração da subida e da
+  descida é só informação: nunca vira alerta nem tira ponto. (Schoenfeld et al. 2015)
+- **Largura da pegada na puxada:** num estudo de EMG, a pegada pronada ativou mais o dorsal,
+  independentemente da largura. Não sinalizar largura de pegada. (Lusk et al. 2010)
+- **Coluna/lombar pelo contorno das costas:** o detector de pose tem máscara de segmentação
+  (`outputSegmentationMasks`), mas medir o contorno das costas por ela é frágil: num projeto
+  parecido, a primeira leitura deu um arco falso de +38 mm por causa da escápula e do dorsal.
+  Não é feito.
+
 Fora do escopo: plano "terapêutico". Com dor, lesão ou condição de saúde, exclua os
 exercícios que a pessoa citar e sugira procurar um profissional.
 
@@ -45,3 +59,9 @@ exercícios que a pessoa citar e sugira procurar um profissional.
 - Wolf et al. 2023, amplitude parcial vs. completa:
   https://journal.iusca.org/index.php/Journal/article/download/182/250/5033
 - Wolf et al. 2025, parciais na parte alongada: https://peerj.com/articles/18904
+- Schoenfeld et al. 2015, duração da repetição e hipertrofia:
+  https://pubmed.ncbi.nlm.nih.gov/25601394/
+- Lusk et al. 2010, largura e orientação da pegada na puxada (EMG):
+  https://pubmed.ncbi.nlm.nih.gov/20543740/
+- Opções do PoseLandmarker web (`outputSegmentationMasks`):
+  https://developers.google.com/edge/api/mediapipe/js/tasks-vision.poselandmarkeroptions
