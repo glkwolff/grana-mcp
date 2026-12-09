@@ -109,6 +109,28 @@ No card "Hoje", um exercício do plano com análise (por enquanto só a rosca co
 
 Testes: `tests/workout_synth.py` gera uma rosca sintética e as variantes. A correta não dispara alerta; cada uma destas dispara exatamente o seu: (a) pouca extensão, (b) ombro, (c) tronco. Também são cobertos o (d) vídeo em pé, quadros faltando, 30 fps, repetições rápidas, vídeo de frente e braço invisível.
 
+## Calibração dos alertas (Fase 6)
+
+Os limites dos alertas são chutes até haver séries reais rotuladas. Para medir:
+
+```bash
+uv run python scripts/workout_eval.py
+uv run python scripts/workout_eval.py --set ombro_ajudando=30 --set tronco_balancando=12
+```
+
+O script lê o banco só para leitura e reaplica as regras sobre as medidas guardadas das séries rotuladas. "ruim" e "roubei" deveriam ter alerta, "boa" não, e "não sei" fica de fora. Para cada alerta ele mostra precisão, recall e falso alarme, e imprime só contagens. Com menos de 20 séries rotuladas, ele avisa que a amostra é pequena.
+
+**Ainda não feito:**
+- Nenhum limite mudou, porque não há rótulos reais. Mudar um limite é decisão de uma pessoa: em `workout/exercises.toml`, subindo `rules_version`.
+- `CLEAN_POINTS` continua `False` até a calibração e o "ok" do Gabriel. O código do ponto por série sem alerta já está testado com a flag ligada.
+- O dataset público com vídeos de exercícios (Mendeley Data) não respondeu do ambiente de desenvolvimento e não foi usado. Fica como próximo passo opcional.
+
+Roteiro sugerido: filmar ~20 séries de rosca, metade certa e metade roubando de propósito de um jeito por vez, e rotular todas.
+
+1. Rodar o script.
+2. Ajustar um limite por vez com `--set` até o falso alarme em séries boas ficar baixo.
+3. Só então propor o novo limite no `exercises.toml`.
+
 ## Roteiro de teste manual (ainda não feito em aparelho real)
 
 1. No chat: "quero combinar meu plano de treino". Conferir que o assistente pergunta o que falta do perfil (objetivo, dias, tempo, equipamento, nível), propõe usando exercícios do catálogo, mostra o tempo estimado e o porquê de cada escolha citando a diretriz, e só salva depois do "ok". Repetir dizendo "tenho dor no joelho": ele deve excluir os exercícios e sugerir um profissional, sem montar plano "terapêutico".
