@@ -23,10 +23,6 @@ VISIBLE = 0.5  # landmarks below this visibility are treated as missing
 MAX_GAP_S = 0.3  # gaps up to this long are interpolated
 MAX_MISSING = 0.3  # more than this share of frames without the arm: refuse the video
 SMOOTH_S = 0.2  # moving average window
-# Filmed from the front, both shoulders are far apart compared with the trunk; from the side
-# they overlap. Above this ratio (median over the video) the video is refused.
-FRONT_RATIO = 0.5  # chute inicial, não calibrado
-
 Frame = list[list[float]] | None
 
 
@@ -60,18 +56,37 @@ def _side(frames: list[Frame]) -> int:
     return side
 
 
-def _front(frames: list[Frame], w: int, h: int) -> bool:
+def camera_ratio(frames: list[Frame], w: int, h: int) -> float | None:
+    """Median over the clip of the shoulders' horizontal distance / trunk length (pixels):
+    ~0 filmed from the side, high from the front or back. None without a visible trunk.
+    The far side is usually hidden in a side view, so only one side has to be visible: the
+    detector still places hidden points, and their position is what tells the view."""
     ratios = []
     for f in frames:
-        if f is None or not _visible(f, (*SHOULDER, *HIP)):
+        if f is None or not any(_visible(f, (SHOULDER[s], HIP[s])) for s in (0, 1)):
             continue
         (lx, ly), (rx, ry) = _px(f, SHOULDER[0], w, h), _px(f, SHOULDER[1], w, h)
         hx = (f[HIP[0]][0] + f[HIP[1]][0]) / 2 * w
         hy = (f[HIP[0]][1] + f[HIP[1]][1]) / 2 * h
         trunk = math.hypot((lx + rx) / 2 - hx, (ly + ry) / 2 - hy)
         if trunk > 0:
-            ratios.append(math.hypot(lx - rx, ly - ry) / trunk)
-    return bool(ratios) and statistics.median(ratios) > FRONT_RATIO
+            ratios.append(abs(lx - rx) / trunk)
+    return statistics.median(ratios) if ratios else None
+
+
+def camera_problem(ex: dict[str, Any], ratio: float | None) -> str | None:
+    """pt-BR message when the camera is not where ``ex["view"]`` needs it, else None."""
+    if ratio is None:
+        return None
+    view, cam = ex["view"], ex["camera"]
+    where = rules.VIEW_WORDS[view]
+    if cam["side_max"] <= ratio < cam["front_min"]:
+        return f"Parece que o celular ficou na diagonal. Deixe bem {where} e grave de novo."
+    if view == "lateral" and ratio >= cam["front_min"]:
+        return "Filme de lado: de frente não dá para ver o quanto o braço dobra e estica."
+    if view != "lateral" and ratio < cam["side_max"]:
+        return f"Filme {where}: de lado não dá para ver esse movimento."
+    return None
 
 
 def _signals(
@@ -113,10 +128,9 @@ def analyze(
     if ex is None:
         raise AnalysisError("exercício sem análise de vídeo")
     side = _side(frames)
-    if _front(frames, width, height):
-        raise AnalysisError(
-            "Filme de lado: de frente não dá para ver o quanto o braço dobra e estica."
-        )
+    problem = camera_problem(ex, camera_ratio(frames, width, height))
+    if problem:
+        raise AnalysisError(problem)
     elbow, arm, trunk = _signals(frames, side, width, height)
     missing = sum(v is None for v in elbow) / len(elbow)
     if missing > MAX_MISSING:

@@ -88,6 +88,7 @@ No card "Hoje", um exercício do plano com análise (por enquanto só a rosca co
    - interpola falhas de até 0,3 s e suaviza;
    - conta as repetições pelo ângulo do cotovelo, que precisa variar ≥ 30° e durar ≥ 0,4 s;
    - mede três coisas: a extensão no fim, o quanto o braço sai do lado do tronco e o quanto o tronco balança.
+   - **Câmera:** cada exercício declara onde o celular fica (`view`: `lateral`, `frontal` ou `costas`), e a instrução de filmagem vem daí. A análise mede a mediana do clipe da distância horizontal entre os ombros dividida pelo comprimento do tronco: perto de 0 é de lado, alto é de frente ou de costas, e no meio é diagonal. Os limites ficam em `[rosca_halter.camera]` (`side_max = 0.25`, `front_min = 0.7`), ambos chute inicial, não calibrado. Um exercício `lateral` recusa a diagonal ("Parece que o celular ficou na diagonal. Deixe bem de lado e grave de novo.") e a frente; um `frontal` ou `costas` recusa o lado e a diagonal.
 4. **Alertas** (`workout/exercises.toml`, `rules_version = 1`). **Todos os limites são chute inicial, não calibrado:**
 
 | Alerta | Quando |
@@ -141,4 +142,4 @@ Roteiro sugerido: filmar ~20 séries de rosca, metade certa e metade roubando de
 6. Com a outra pessoa da casa: ela vê o plano, os dias feitos, a nota e a sequência de todos, mas o botão só marca o treino dela.
 7. Conferir no celular (PWA instalado) que as cinco abas cabem na barra de baixo.
 8. Com a rosca no plano de hoje: "🎥 filmar uma série", gravar de lado ~8 repetições corretas. Esperar 8 repetições sem alerta, "+1 pt" e o esqueleto acompanhando o corpo no vídeo. Repetir roubando de propósito (cotovelo para a frente, balançar o tronco, descer pela metade) e rotular "roubei de propósito"; rotular as corretas como "boa".
-9. Filmar de frente: deve pedir para filmar de lado. Terceira série no mesmo dia: "0 pt, já contaram 2".
+9. Filmar de frente: deve pedir para filmar de lado. Filmar com o celular na diagonal (~45°): deve pedir "Deixe bem de lado e grave de novo". Terceira série no mesmo dia: "0 pt, já contaram 2".

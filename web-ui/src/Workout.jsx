@@ -60,6 +60,7 @@ export function Workout({ onAsk, onUnauthorized, refresh }) {
               <ExerciseList items={me.today.exercises} onFilm={(e) => setFilm({ exercise: e.analysis, name: e.exercise })} />
               {film && (
                 <FilmSet key={film.exercise} pose={data.pose} exercise={film.exercise} name={film.name} post={post}
+                  filming={data.analyses?.[film.exercise]}
                   calibrating={!data.clean_points} onDone={setData} onClose={() => setFilm(null)} />
               )}
               {me.done_today ? (

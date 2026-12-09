@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from grana_mcp.workout import catalog, rules
 
 # Evidence guard (guidelines.md, "O que não vira alerta"): rep tempo and grip width are
@@ -33,3 +35,36 @@ def test_guidelines_say_why() -> None:
     text = catalog.guidelines_text()
     assert "O que não vira alerta" in text
     assert "25601394" in text and "20543740" in text
+
+
+BASE = """
+[ex]
+name = "Ex"
+rules_version = 1
+view = "lateral"
+[ex.camera]
+side_max = 0.25
+front_min = 0.7
+[[ex.rules]]
+key = "a"
+metric = "m"
+above = 1
+text = "t"
+"""
+
+
+def test_exercises_toml_is_checked_on_load() -> None:
+    assert rules.load(BASE)["ex"]["view"] == "lateral"
+    bad = {
+        'view = "lateral"': 'view = "cima"',
+        "side_max = 0.25": "side_max = 0.9",
+        'key = "a"': 'chave = "a"',
+        "rules_version = 1\n": "",
+    }
+    for old, new in bad.items():
+        with pytest.raises(ValueError, match=r"exercises\.toml"):
+            rules.load(BASE.replace(old, new))
+    twice = BASE + BASE[BASE.index("[[ex.rules]]") :]
+    with pytest.raises(ValueError, match="repetida"):
+        rules.load(twice)
+    assert set(rules.exercises()) >= {"rosca_halter"}

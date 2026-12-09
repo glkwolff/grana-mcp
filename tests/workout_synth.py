@@ -22,7 +22,7 @@ class Curl:
     flexion: float = 45  # elbow angle at the top
     shoulder_forward: float = 4  # how far the upper arm swings forward at the top
     trunk_lean: float = 2  # how far the trunk tilts at the top
-    view: str = "side"  # or "front"
+    turn: float = 0  # body turned from a side view, degrees: 0 side, 45 diagonal, 90 front
     noise: float = 0.002  # normalized units, standard deviation
     drop: float = 0.0  # share of frames with no pose at all
     seed: int = 7
@@ -41,7 +41,11 @@ def frames(c: Curl) -> list[Frame]:
     h = c.height
     trunk, upper, fore, thigh, shin = 0.25 * h, 0.15 * h, 0.14 * h, 0.2 * h, 0.2 * h
     hip = (0.5 * c.width, 0.55 * h)
-    depth = 0.01 * h if c.view == "side" else 0.1 * h  # half the distance between the sides
+    # A simple 3D body turned ``turn`` degrees and projected: movement along the facing
+    # direction shrinks by cos(turn); the two sides (half a shoulder width apart from the
+    # middle) separate by sin(turn); the far side shows up as the body turns.
+    half_width = 0.1 * h
+    cos_t, sin_t = math.cos(math.radians(c.turn)), math.sin(math.radians(c.turn))
     out: list[Frame] = []
     n = round((c.reps * c.period + 1.0) * c.fps)
     for i in range(n):
@@ -60,14 +64,13 @@ def frames(c: Curl) -> list[Frame]:
             continue
         frame = []
         for p in (sh, el, wr, hip, kn, an):
-            for side in (0, 1):  # left, right
-                if c.view == "side":
-                    dx, vis = (-depth if side == 0 else depth), (0.4 if side == 0 else 0.95)
-                else:  # front: the sides are apart along x, both visible
-                    dx, vis = (depth if side == 0 else -depth), 0.95
+            x = hip[0] + (p[0] - hip[0]) * cos_t
+            for side in (0, 1):  # left (far from the camera at turn 0), right (near)
+                lateral = half_width * sin_t * (1 if side == 0 else -1)
+                vis = 0.95 if side == 1 else 0.4 + 0.55 * sin_t
                 frame.append(
                     [
-                        (p[0] + dx) / c.width + rnd.gauss(0, c.noise),
+                        (x + lateral) / c.width + rnd.gauss(0, c.noise),
                         p[1] / c.height + rnd.gauss(0, c.noise),
                         vis,
                     ]

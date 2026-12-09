@@ -75,7 +75,7 @@ def test_personal_reference_replaces_the_default() -> None:
 @pytest.mark.parametrize(
     ("curl", "message"),
     [
-        (Curl(view="front"), "Filme de lado"),
+        (Curl(turn=90), "Filme de lado"),
         (Curl(drop=0.45), "sumiu em"),
         (Curl(drop=1.0), "Não encontrei ninguém"),
         (Curl(extension=60), "Não encontrei repetições"),  # the arm barely moves
@@ -131,3 +131,55 @@ def test_rules_engine() -> None:
     ]
     assert "cotovelo" in rules.text("rosca_halter", "ombro_ajudando")
     assert rules.text("rosca_halter", "outra") == "outra"
+
+
+def test_camera_ratio_follows_the_body_turn() -> None:
+    def ratio(turn: float) -> float:
+        c = Curl(turn=turn)
+        got = analysis.camera_ratio(frames(c), c.width, c.height)
+        assert got is not None
+        return got
+
+    assert ratio(0) < 0.1 < 0.3 < ratio(30) < ratio(45) < 0.7 < ratio(90)
+    assert analysis.camera_ratio([None, None], 1280, 720) is None
+
+
+@pytest.mark.parametrize(
+    ("turn", "message"),
+    [
+        (0, None),
+        (10, None),
+        (45, "Parece que o celular ficou na diagonal. Deixe bem de lado e grave de novo."),
+        (90, "Filme de lado: de frente"),
+    ],
+)
+def test_a_side_view_exercise_refuses_diagonal_and_front(turn: float, message: str | None) -> None:
+    if message is None:
+        assert len(run(Curl(turn=turn))["reps"]) == 8
+    else:
+        with pytest.raises(AnalysisError, match=message):
+            run(Curl(turn=turn))
+
+
+def test_a_front_view_exercise_wants_the_opposite() -> None:
+    front = {**rules.exercises()["rosca_halter"], "view": "frontal"}
+    back = {**front, "view": "costas"}
+
+    def ratio(turn: float) -> float | None:
+        c = Curl(turn=turn)
+        return analysis.camera_ratio(frames(c), c.width, c.height)
+
+    assert analysis.camera_problem(front, ratio(90)) is None
+    assert analysis.camera_problem(front, ratio(0)) == (
+        "Filme de frente: de lado não dá para ver esse movimento."
+    )
+    assert "Deixe bem de frente" in (analysis.camera_problem(front, ratio(45)) or "")
+    assert "Filme de costas" in (analysis.camera_problem(back, ratio(0)) or "")
+    assert analysis.camera_problem(front, None) is None
+
+
+def test_filming_hint_comes_from_the_view() -> None:
+    assert rules.filming("rosca_halter") == {
+        "view": "lateral",
+        "hint": "Filme de lado, com o corpo inteiro no quadro e boa luz.",
+    }

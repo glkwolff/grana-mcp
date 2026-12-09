@@ -10,6 +10,13 @@ min_travel = 30           # degrees of elbow travel for a movement to count as a
 min_rep_seconds = 0.4     # shorter swings are noise  # chute inicial, não calibrado
 extension_ref = 160       # elbow angle of a full extension, filmed from the side  # chute inicial, não calibrado
 extension_ref_min_sets = 3  # sets labelled "boa" before the person's own reference replaces it
+view = "lateral"          # where the camera must be: lateral, frontal or costas
+
+# Shoulders' horizontal distance / trunk length, median over the clip: ~0 filmed from the
+# side, high from the front or back, in between when the phone was diagonal.
+[rosca_halter.camera]
+side_max = 0.25           # below this: side view  # chute inicial, não calibrado
+front_min = 0.7           # from this up: front or back view  # chute inicial, não calibrado
 
 [[rosca_halter.rules]]
 key = "extensao_incompleta"

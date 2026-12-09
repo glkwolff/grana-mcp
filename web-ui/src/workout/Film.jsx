@@ -50,7 +50,7 @@ export function SetResult({ set, calibrating }) {
   );
 }
 
-export function FilmSet({ pose, exercise, name, post, onDone, onClose, calibrating }) {
+export function FilmSet({ pose, exercise, name, filming, post, onDone, onClose, calibrating }) {
   const [step, setStep] = useState("intro"); // intro | working | done
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState("");
@@ -112,7 +112,7 @@ export function FilmSet({ pose, exercise, name, post, onDone, onClose, calibrati
       {step === "intro" && (
         <>
           <ul class="small muted rules">
-            <li>Filme de lado, com o corpo inteiro no quadro e boa luz.</li>
+            <li>{filming?.hint || "Filme com o corpo inteiro no quadro e boa luz."}</li>
             <li>Celular parado (apoiado), uma série só, até 1 minuto.</li>
             <li>O vídeo não sai do seu celular: a análise roda aqui. O grana recebe só a posição de 12 pontos do corpo e guarda só as medidas de cada repetição.</li>
           </ul>

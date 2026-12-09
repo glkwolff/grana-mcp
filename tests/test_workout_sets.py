@@ -82,6 +82,7 @@ def test_filming_a_planned_set(
     page = got["page"]
     ana = page["people"][0]
     assert page["my_sets"][0]["id"] == s["id"] and page["clean_points"] is False
+    assert page["analyses"]["rosca_halter"]["view"] == "lateral"
     assert ana["bonus"] == 1 and page["week_score"]["bonus"] == 1
     lines = {b["what"]: b for b in page["week_score"]["breakdown"]}
     assert lines["séries filmadas (bônus)"]["points"] == 1
@@ -143,7 +144,7 @@ def test_bad_requests(client: TestClient) -> None:
     assert r.status_code == 400 and r.json()["error"] == "corpo inválido"
     r = client.post("/api/workout/analyze", json={**body(), "fps": 99}, headers=h)
     assert r.status_code == 400 and "fps" in r.json()["error"]
-    r = client.post("/api/workout/analyze", json=body(Curl(view="front")), headers=h)
+    r = client.post("/api/workout/analyze", json=body(Curl(turn=90)), headers=h)
     assert r.status_code == 400 and "Filme de lado" in r.json()["error"]
     # A web user who isn't a person of the house can't film.
     r = client.post("/api/workout/analyze", json=body(), headers=headers("visita"))

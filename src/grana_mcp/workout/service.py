@@ -375,6 +375,10 @@ class WorkoutTools:
             "today": today.isoformat(),
             "pose": model.status(),
             "my_sets": mine,
+            "analyses": {
+                key: {"name": ex["name"], **rules.filming(key)}
+                for key, ex in rules.exercises().items()
+            },
             "clean_points": score.CLEAN_POINTS,
             "week_score": week["week_score"],
             "last_week_points": week["last_week_points"],
