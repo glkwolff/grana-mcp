@@ -1,0 +1,2636 @@
+{
+ "source": "https://github.com/yuhonas/free-exercise-db (Unlicense)",
+ "exercises": [
+  {
+   "key": "abdominal_completo",
+   "name": "Abdominal completo (sit-up)",
+   "source_id": "Sit-Up",
+   "equipment": [
+    []
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "abdominal_crunch",
+   "name": "Abdominal crunch",
+   "source_id": "Crunches",
+   "equipment": [
+    []
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "abdominal_maquina",
+   "name": "Abdominal na máquina",
+   "source_id": "Ab_Crunch_Machine",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "intermediario",
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "abdominal_polia",
+   "name": "Abdominal ajoelhado na polia",
+   "source_id": "Cable_Crunch",
+   "equipment": [
+    [
+     "polia"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "abdominal_reverso",
+   "name": "Abdominal reverso",
+   "source_id": "Reverse_Crunch",
+   "equipment": [
+    []
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "abertura_elastico",
+   "name": "Abertura de braços com elástico",
+   "source_id": "Band_Pull_Apart",
+   "equipment": [
+    [
+     "elasticos"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "ombros"
+   ],
+   "secondary": [
+    "costas_medias",
+    "trapezio"
+   ]
+  },
+  {
+   "key": "aducao_elastico",
+   "name": "Adução de quadril com elástico",
+   "source_id": "Band_Hip_Adductions",
+   "equipment": [
+    [
+     "elasticos"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "adutores"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "afundo_barra",
+   "name": "Afundo com barra",
+   "source_id": "Barbell_Lunge",
+   "equipment": [
+    [
+     "barra"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "quadriceps"
+   ],
+   "secondary": [
+    "panturrilhas",
+    "gluteos",
+    "posteriores_coxa"
+   ]
+  },
+  {
+   "key": "afundo_halteres",
+   "name": "Afundo com halteres",
+   "source_id": "Dumbbell_Lunges",
+   "equipment": [
+    [
+     "halteres"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "quadriceps"
+   ],
+   "secondary": [
+    "panturrilhas",
+    "gluteos",
+    "posteriores_coxa"
+   ]
+  },
+  {
+   "key": "afundo_reverso_halteres",
+   "name": "Afundo reverso com halteres",
+   "source_id": "Dumbbell_Rear_Lunge",
+   "equipment": [
+    [
+     "halteres"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "quadriceps"
+   ],
+   "secondary": [
+    "panturrilhas",
+    "gluteos",
+    "posteriores_coxa"
+   ]
+  },
+  {
+   "key": "agachamento_dividido_halteres",
+   "name": "Agachamento dividido com halteres",
+   "source_id": "Split_Squat_with_Dumbbells",
+   "equipment": [
+    [
+     "halteres"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "quadriceps"
+   ],
+   "secondary": [
+    "gluteos",
+    "posteriores_coxa"
+   ]
+  },
+  {
+   "key": "agachamento_elastico",
+   "name": "Agachamento com elástico",
+   "source_id": "Squats_-_With_Bands",
+   "equipment": [
+    [
+     "elasticos"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "quadriceps"
+   ],
+   "secondary": [
+    "panturrilhas",
+    "gluteos",
+    "posteriores_coxa",
+    "lombar"
+   ]
+  },
+  {
+   "key": "agachamento_frontal",
+   "name": "Agachamento frontal com barra",
+   "source_id": "Front_Barbell_Squat",
+   "equipment": [
+    [
+     "barra"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "avancado",
+   "primary": [
+    "quadriceps"
+   ],
+   "secondary": [
+    "panturrilhas",
+    "gluteos",
+    "posteriores_coxa"
+   ]
+  },
+  {
+   "key": "agachamento_goblet",
+   "name": "Agachamento goblet",
+   "source_id": "Goblet_Squat",
+   "equipment": [
+    [
+     "kettlebell"
+    ],
+    [
+     "halteres"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "quadriceps"
+   ],
+   "secondary": [
+    "panturrilhas",
+    "gluteos",
+    "posteriores_coxa",
+    "ombros"
+   ]
+  },
+  {
+   "key": "agachamento_hack",
+   "name": "Agachamento hack",
+   "source_id": "Hack_Squat",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "quadriceps"
+   ],
+   "secondary": [
+    "panturrilhas",
+    "gluteos",
+    "posteriores_coxa"
+   ]
+  },
+  {
+   "key": "agachamento_halteres",
+   "name": "Agachamento com halteres",
+   "source_id": "Dumbbell_Squat",
+   "equipment": [
+    [
+     "halteres"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "quadriceps"
+   ],
+   "secondary": [
+    "panturrilhas",
+    "gluteos",
+    "posteriores_coxa",
+    "lombar"
+   ]
+  },
+  {
+   "key": "agachamento_livre",
+   "name": "Agachamento livre (peso corporal)",
+   "source_id": "Bodyweight_Squat",
+   "equipment": [
+    []
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "quadriceps"
+   ],
+   "secondary": [
+    "gluteos",
+    "posteriores_coxa"
+   ]
+  },
+  {
+   "key": "agachamento_livre_barra",
+   "name": "Agachamento livre com barra",
+   "source_id": "Barbell_Squat",
+   "equipment": [
+    [
+     "barra"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "quadriceps"
+   ],
+   "secondary": [
+    "panturrilhas",
+    "gluteos",
+    "posteriores_coxa",
+    "lombar"
+   ]
+  },
+  {
+   "key": "agachamento_smith",
+   "name": "Agachamento no Smith",
+   "source_id": "Smith_Machine_Squat",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "quadriceps"
+   ],
+   "secondary": [
+    "panturrilhas",
+    "gluteos",
+    "posteriores_coxa",
+    "lombar"
+   ]
+  },
+  {
+   "key": "agachamento_sumo_halter",
+   "name": "Agachamento sumô com halter",
+   "source_id": "Plie_Dumbbell_Squat",
+   "equipment": [
+    [
+     "halteres"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "quadriceps"
+   ],
+   "secondary": [
+    "abdomen",
+    "panturrilhas",
+    "gluteos",
+    "posteriores_coxa"
+   ]
+  },
+  {
+   "key": "barra_fixa_assistida_elastico",
+   "name": "Barra fixa assistida com elástico",
+   "source_id": "Band_Assisted_Pull-Up",
+   "equipment": [
+    [
+     "barra_fixa",
+     "elasticos"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "dorsais"
+   ],
+   "secondary": [
+    "abdomen",
+    "antebracos",
+    "costas_medias"
+   ]
+  },
+  {
+   "key": "barra_fixa_pronada",
+   "name": "Barra fixa pegada pronada",
+   "source_id": "Pullups",
+   "equipment": [
+    [
+     "barra_fixa"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "dorsais"
+   ],
+   "secondary": [
+    "biceps",
+    "costas_medias"
+   ]
+  },
+  {
+   "key": "barra_fixa_supinada",
+   "name": "Barra fixa pegada supinada",
+   "source_id": "Chin-Up",
+   "equipment": [
+    [
+     "barra_fixa"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "dorsais"
+   ],
+   "secondary": [
+    "biceps",
+    "antebracos",
+    "costas_medias"
+   ]
+  },
+  {
+   "key": "bom_dia_barra",
+   "name": "Bom-dia com barra",
+   "source_id": "Good_Morning",
+   "equipment": [
+    [
+     "barra"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "posteriores_coxa"
+   ],
+   "secondary": [
+    "abdomen",
+    "gluteos",
+    "lombar"
+   ]
+  },
+  {
+   "key": "bom_dia_elastico",
+   "name": "Bom-dia com elástico",
+   "source_id": "Band_Good_Morning",
+   "equipment": [
+    [
+     "elasticos"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "posteriores_coxa"
+   ],
+   "secondary": [
+    "gluteos",
+    "lombar"
+   ]
+  },
+  {
+   "key": "cadeira_abdutora",
+   "name": "Cadeira abdutora",
+   "source_id": "Thigh_Abductor",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "abdutores"
+   ],
+   "secondary": [
+    "gluteos"
+   ]
+  },
+  {
+   "key": "cadeira_adutora",
+   "name": "Cadeira adutora",
+   "source_id": "Thigh_Adductor",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "adutores"
+   ],
+   "secondary": [
+    "gluteos",
+    "posteriores_coxa"
+   ]
+  },
+  {
+   "key": "cadeira_extensora",
+   "name": "Cadeira extensora",
+   "source_id": "Leg_Extensions",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "quadriceps"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "cadeira_flexora",
+   "name": "Cadeira flexora",
+   "source_id": "Seated_Leg_Curl",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "posteriores_coxa"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "coice_gluteo",
+   "name": "Coice de glúteo (quatro apoios)",
+   "source_id": "Glute_Kickback",
+   "equipment": [
+    []
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "gluteos"
+   ],
+   "secondary": [
+    "posteriores_coxa"
+   ]
+  },
+  {
+   "key": "coice_gluteo_polia",
+   "name": "Coice de glúteo na polia",
+   "source_id": "One-Legged_Cable_Kickback",
+   "equipment": [
+    [
+     "polia"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "intermediario",
+   "primary": [
+    "gluteos"
+   ],
+   "secondary": [
+    "posteriores_coxa"
+   ]
+  },
+  {
+   "key": "crossover_baixo_polia",
+   "name": "Crossover de baixo para cima na polia",
+   "source_id": "Low_Cable_Crossover",
+   "equipment": [
+    [
+     "polia"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "peito"
+   ],
+   "secondary": [
+    "ombros"
+   ]
+  },
+  {
+   "key": "crossover_polia",
+   "name": "Crossover na polia",
+   "source_id": "Cable_Crossover",
+   "equipment": [
+    [
+     "polia"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "peito"
+   ],
+   "secondary": [
+    "ombros"
+   ]
+  },
+  {
+   "key": "crucifixo_elastico",
+   "name": "Crucifixo com elástico",
+   "source_id": "Cross_Over_-_With_Bands",
+   "equipment": [
+    [
+     "elasticos"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "peito"
+   ],
+   "secondary": [
+    "biceps",
+    "ombros"
+   ]
+  },
+  {
+   "key": "crucifixo_halteres",
+   "name": "Crucifixo com halteres",
+   "source_id": "Dumbbell_Flyes",
+   "equipment": [
+    [
+     "banco",
+     "halteres"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "peito"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "crucifixo_inclinado_halteres",
+   "name": "Crucifixo inclinado com halteres",
+   "source_id": "Incline_Dumbbell_Flyes",
+   "equipment": [
+    [
+     "banco",
+     "halteres"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "peito"
+   ],
+   "secondary": [
+    "ombros"
+   ]
+  },
+  {
+   "key": "crucifixo_inverso_elastico",
+   "name": "Crucifixo inverso com elástico",
+   "source_id": "Back_Flyes_-_With_Bands",
+   "equipment": [
+    [
+     "elasticos"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "ombros"
+   ],
+   "secondary": [
+    "costas_medias",
+    "triceps"
+   ]
+  },
+  {
+   "key": "crucifixo_inverso_halteres",
+   "name": "Crucifixo inverso com halteres",
+   "source_id": "Reverse_Flyes",
+   "equipment": [
+    [
+     "halteres"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "ombros"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "crucifixo_inverso_maquina",
+   "name": "Crucifixo inverso na máquina",
+   "source_id": "Reverse_Machine_Flyes",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "ombros"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "crucifixo_inverso_polia",
+   "name": "Crucifixo inverso na polia",
+   "source_id": "Cable_Rear_Delt_Fly",
+   "equipment": [
+    [
+     "polia"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "ombros"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "dead_bug",
+   "name": "Dead bug",
+   "source_id": "Dead_Bug",
+   "equipment": [
+    []
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "desenvolvimento_arnold",
+   "name": "Desenvolvimento Arnold",
+   "source_id": "Arnold_Dumbbell_Press",
+   "equipment": [
+    [
+     "halteres"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "ombros"
+   ],
+   "secondary": [
+    "triceps"
+   ]
+  },
+  {
+   "key": "desenvolvimento_elastico",
+   "name": "Desenvolvimento com elástico",
+   "source_id": "Shoulder_Press_-_With_Bands",
+   "equipment": [
+    [
+     "elasticos"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "ombros"
+   ],
+   "secondary": [
+    "triceps"
+   ]
+  },
+  {
+   "key": "desenvolvimento_halteres",
+   "name": "Desenvolvimento com halteres",
+   "source_id": "Dumbbell_Shoulder_Press",
+   "equipment": [
+    [
+     "halteres"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "ombros"
+   ],
+   "secondary": [
+    "triceps"
+   ]
+  },
+  {
+   "key": "desenvolvimento_kettlebell",
+   "name": "Desenvolvimento com kettlebells",
+   "source_id": "Two-Arm_Kettlebell_Military_Press",
+   "equipment": [
+    [
+     "kettlebell"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "ombros"
+   ],
+   "secondary": [
+    "triceps"
+   ]
+  },
+  {
+   "key": "desenvolvimento_maquina",
+   "name": "Desenvolvimento na máquina",
+   "source_id": "Machine_Shoulder_Military_Press",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "ombros"
+   ],
+   "secondary": [
+    "triceps"
+   ]
+  },
+  {
+   "key": "desenvolvimento_militar_barra",
+   "name": "Desenvolvimento militar em pé com barra",
+   "source_id": "Standing_Military_Press",
+   "equipment": [
+    [
+     "barra"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "ombros"
+   ],
+   "secondary": [
+    "triceps"
+   ]
+  },
+  {
+   "key": "desenvolvimento_sentado_barra",
+   "name": "Desenvolvimento sentado com barra",
+   "source_id": "Seated_Barbell_Military_Press",
+   "equipment": [
+    [
+     "banco",
+     "barra"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "ombros"
+   ],
+   "secondary": [
+    "triceps"
+   ]
+  },
+  {
+   "key": "elevacao_frontal_halteres",
+   "name": "Elevação frontal com halteres",
+   "source_id": "Front_Dumbbell_Raise",
+   "equipment": [
+    [
+     "halteres"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "ombros"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "elevacao_lateral_elastico",
+   "name": "Elevação lateral com elástico",
+   "source_id": "Lateral_Raise_-_With_Bands",
+   "equipment": [
+    [
+     "elasticos"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "ombros"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "elevacao_lateral_halteres",
+   "name": "Elevação lateral com halteres",
+   "source_id": "Side_Lateral_Raise",
+   "equipment": [
+    [
+     "halteres"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "ombros"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "elevacao_lateral_polia",
+   "name": "Elevação lateral na polia",
+   "source_id": "Cable_Seated_Lateral_Raise",
+   "equipment": [
+    [
+     "polia"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "ombros"
+   ],
+   "secondary": [
+    "costas_medias",
+    "trapezio"
+   ]
+  },
+  {
+   "key": "elevacao_pelvica_barra",
+   "name": "Elevação pélvica com barra",
+   "source_id": "Barbell_Hip_Thrust",
+   "equipment": [
+    [
+     "banco",
+     "barra"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "gluteos"
+   ],
+   "secondary": [
+    "panturrilhas",
+    "posteriores_coxa"
+   ]
+  },
+  {
+   "key": "elevacao_pernas_banco",
+   "name": "Elevação de pernas deitado no banco",
+   "source_id": "Flat_Bench_Lying_Leg_Raise",
+   "equipment": [
+    [
+     "banco"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "elevacao_pernas_suspenso",
+   "name": "Elevação de pernas suspenso na barra",
+   "source_id": "Hanging_Leg_Raise",
+   "equipment": [
+    [
+     "barra_fixa"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "avancado",
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "encolhimento_barra",
+   "name": "Encolhimento com barra",
+   "source_id": "Barbell_Shrug",
+   "equipment": [
+    [
+     "barra"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "trapezio"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "encolhimento_halteres",
+   "name": "Encolhimento com halteres",
+   "source_id": "Dumbbell_Shrug",
+   "equipment": [
+    [
+     "halteres"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "trapezio"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "escalador",
+   "name": "Escalador (mountain climber)",
+   "source_id": "Mountain_Climbers",
+   "equipment": [
+    []
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "quadriceps"
+   ],
+   "secondary": [
+    "peito",
+    "posteriores_coxa",
+    "ombros"
+   ]
+  },
+  {
+   "key": "extensao_lombar_banco",
+   "name": "Extensão lombar no banco romano",
+   "source_id": "Hyperextensions_Back_Extensions",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "lombar"
+   ],
+   "secondary": [
+    "gluteos",
+    "posteriores_coxa"
+   ]
+  },
+  {
+   "key": "extensao_quadril_elastico",
+   "name": "Extensão de quadril com elástico",
+   "source_id": "Hip_Extension_with_Bands",
+   "equipment": [
+    [
+     "elasticos"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "gluteos"
+   ],
+   "secondary": [
+    "posteriores_coxa"
+   ]
+  },
+  {
+   "key": "face_pull",
+   "name": "Face pull na polia",
+   "source_id": "Face_Pull",
+   "equipment": [
+    [
+     "polia"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "ombros"
+   ],
+   "secondary": [
+    "costas_medias"
+   ]
+  },
+  {
+   "key": "flexao",
+   "name": "Flexão de braço",
+   "source_id": "Pushups",
+   "equipment": [
+    []
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "peito"
+   ],
+   "secondary": [
+    "ombros",
+    "triceps"
+   ]
+  },
+  {
+   "key": "flexao_fechada",
+   "name": "Flexão fechada",
+   "source_id": "Push-Ups_-_Close_Triceps_Position",
+   "equipment": [
+    []
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [
+    "peito",
+    "ombros"
+   ]
+  },
+  {
+   "key": "flexao_inclinada",
+   "name": "Flexão inclinada (mãos apoiadas no alto)",
+   "source_id": "Incline_Push-Up",
+   "equipment": [
+    []
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "peito"
+   ],
+   "secondary": [
+    "ombros",
+    "triceps"
+   ]
+  },
+  {
+   "key": "flexao_nordica",
+   "name": "Flexão nórdica",
+   "source_id": "Natural_Glute_Ham_Raise",
+   "equipment": [
+    []
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "posteriores_coxa"
+   ],
+   "secondary": [
+    "panturrilhas",
+    "gluteos",
+    "lombar"
+   ]
+  },
+  {
+   "key": "flexao_parada_de_maos",
+   "name": "Flexão em parada de mãos",
+   "source_id": "Handstand_Push-Ups",
+   "equipment": [
+    []
+   ],
+   "mechanic": "multiarticular",
+   "level": "avancado",
+   "primary": [
+    "ombros"
+   ],
+   "secondary": [
+    "triceps"
+   ]
+  },
+  {
+   "key": "flexao_pes_elevados",
+   "name": "Flexão com pés elevados",
+   "source_id": "Push-Ups_With_Feet_Elevated",
+   "equipment": [
+    []
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "peito"
+   ],
+   "secondary": [
+    "ombros",
+    "triceps"
+   ]
+  },
+  {
+   "key": "flexora_elastico",
+   "name": "Flexão de joelho com elástico",
+   "source_id": "Seated_Band_Hamstring_Curl",
+   "equipment": [
+    [
+     "elasticos"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "posteriores_coxa"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "flexora_em_pe",
+   "name": "Flexora em pé",
+   "source_id": "Standing_Leg_Curl",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "posteriores_coxa"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "giro_russo",
+   "name": "Giro russo",
+   "source_id": "Russian_Twist",
+   "equipment": [
+    []
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "lombar"
+   ]
+  },
+  {
+   "key": "leg_press",
+   "name": "Leg press",
+   "source_id": "Leg_Press",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "quadriceps"
+   ],
+   "secondary": [
+    "panturrilhas",
+    "gluteos",
+    "posteriores_coxa"
+   ]
+  },
+  {
+   "key": "levantamento_terra",
+   "name": "Levantamento terra",
+   "source_id": "Barbell_Deadlift",
+   "equipment": [
+    [
+     "barra"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "lombar"
+   ],
+   "secondary": [
+    "panturrilhas",
+    "antebracos",
+    "gluteos",
+    "posteriores_coxa",
+    "dorsais",
+    "costas_medias",
+    "quadriceps",
+    "trapezio"
+   ]
+  },
+  {
+   "key": "levantamento_turco",
+   "name": "Levantamento turco com kettlebell",
+   "source_id": "Kettlebell_Turkish_Get-Up_Squat_style",
+   "equipment": [
+    [
+     "kettlebell"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "ombros"
+   ],
+   "secondary": [
+    "abdomen",
+    "panturrilhas",
+    "posteriores_coxa",
+    "quadriceps",
+    "triceps"
+   ]
+  },
+  {
+   "key": "mergulho_no_banco",
+   "name": "Mergulho no banco",
+   "source_id": "Bench_Dips",
+   "equipment": [
+    [
+     "banco"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [
+    "peito",
+    "ombros"
+   ]
+  },
+  {
+   "key": "mesa_flexora",
+   "name": "Mesa flexora",
+   "source_id": "Lying_Leg_Curls",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "posteriores_coxa"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "pallof_polia",
+   "name": "Pallof press na polia",
+   "source_id": "Pallof_Press",
+   "equipment": [
+    [
+     "polia"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "peito",
+    "ombros",
+    "triceps"
+   ]
+  },
+  {
+   "key": "panturrilha_elastico",
+   "name": "Panturrilha com elástico",
+   "source_id": "Calf_Raises_-_With_Bands",
+   "equipment": [
+    [
+     "elasticos"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "panturrilhas"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "panturrilha_em_pe_halter",
+   "name": "Panturrilha em pé com halter",
+   "source_id": "Standing_Dumbbell_Calf_Raise",
+   "equipment": [
+    [
+     "halteres"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "intermediario",
+   "primary": [
+    "panturrilhas"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "panturrilha_em_pe_maquina",
+   "name": "Panturrilha em pé na máquina",
+   "source_id": "Standing_Calf_Raises",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "panturrilhas"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "panturrilha_leg_press",
+   "name": "Panturrilha no leg press",
+   "source_id": "Calf_Press_On_The_Leg_Press_Machine",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "panturrilhas"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "panturrilha_sentado_maquina",
+   "name": "Panturrilha sentado na máquina",
+   "source_id": "Seated_Calf_Raise",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "panturrilhas"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "paralelas_peito",
+   "name": "Mergulho nas paralelas (peito)",
+   "source_id": "Dips_-_Chest_Version",
+   "equipment": [
+    [
+     "paralelas"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "peito"
+   ],
+   "secondary": [
+    "ombros",
+    "triceps"
+   ]
+  },
+  {
+   "key": "paralelas_triceps",
+   "name": "Mergulho nas paralelas (tríceps)",
+   "source_id": "Dips_-_Triceps_Version",
+   "equipment": [
+    [
+     "paralelas"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [
+    "peito",
+    "ombros"
+   ]
+  },
+  {
+   "key": "passada",
+   "name": "Passada (peso corporal)",
+   "source_id": "Bodyweight_Walking_Lunge",
+   "equipment": [
+    []
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "quadriceps"
+   ],
+   "secondary": [
+    "panturrilhas",
+    "gluteos",
+    "posteriores_coxa"
+   ]
+  },
+  {
+   "key": "ponte_gluteo_barra",
+   "name": "Ponte de glúteo com barra",
+   "source_id": "Barbell_Glute_Bridge",
+   "equipment": [
+    [
+     "barra"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "gluteos"
+   ],
+   "secondary": [
+    "panturrilhas",
+    "posteriores_coxa"
+   ]
+  },
+  {
+   "key": "ponte_gluteo_unilateral",
+   "name": "Ponte de glúteo unilateral",
+   "source_id": "Single_Leg_Glute_Bridge",
+   "equipment": [
+    []
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "gluteos"
+   ],
+   "secondary": [
+    "posteriores_coxa"
+   ]
+  },
+  {
+   "key": "prancha",
+   "name": "Prancha",
+   "source_id": "Plank",
+   "equipment": [
+    []
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "prancha_lateral",
+   "name": "Prancha lateral",
+   "source_id": "Side_Bridge",
+   "equipment": [
+    []
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "ombros"
+   ]
+  },
+  {
+   "key": "pulldown_bracos_estendidos",
+   "name": "Pulldown com braços estendidos",
+   "source_id": "Straight-Arm_Pulldown",
+   "equipment": [
+    [
+     "polia"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "dorsais"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "pullover_halter",
+   "name": "Pullover com halter",
+   "source_id": "Straight-Arm_Dumbbell_Pullover",
+   "equipment": [
+    [
+     "banco",
+     "halteres"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "peito"
+   ],
+   "secondary": [
+    "dorsais",
+    "ombros",
+    "triceps"
+   ]
+  },
+  {
+   "key": "puxada_fechada",
+   "name": "Puxada frente fechada",
+   "source_id": "Close-Grip_Front_Lat_Pulldown",
+   "equipment": [
+    [
+     "polia"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "dorsais"
+   ],
+   "secondary": [
+    "biceps",
+    "costas_medias",
+    "ombros"
+   ]
+  },
+  {
+   "key": "puxada_frente",
+   "name": "Puxada frente aberta",
+   "source_id": "Wide-Grip_Lat_Pulldown",
+   "equipment": [
+    [
+     "polia"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "dorsais"
+   ],
+   "secondary": [
+    "biceps",
+    "costas_medias",
+    "ombros"
+   ]
+  },
+  {
+   "key": "puxada_supinada",
+   "name": "Puxada supinada",
+   "source_id": "Underhand_Cable_Pulldowns",
+   "equipment": [
+    [
+     "polia"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "dorsais"
+   ],
+   "secondary": [
+    "biceps",
+    "costas_medias",
+    "ombros"
+   ]
+  },
+  {
+   "key": "remada_alta_barra",
+   "name": "Remada alta com barra",
+   "source_id": "Upright_Barbell_Row",
+   "equipment": [
+    [
+     "barra"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "ombros"
+   ],
+   "secondary": [
+    "trapezio"
+   ]
+  },
+  {
+   "key": "remada_baixa_polia",
+   "name": "Remada baixa (na polia ou com elástico preso no pé)",
+   "source_id": "Seated_Cable_Rows",
+   "equipment": [
+    [
+     "polia"
+    ],
+    [
+     "elasticos"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "costas_medias"
+   ],
+   "secondary": [
+    "biceps",
+    "dorsais",
+    "ombros"
+   ]
+  },
+  {
+   "key": "remada_cavalinho",
+   "name": "Remada cavalinho",
+   "source_id": "T-Bar_Row_with_Handle",
+   "equipment": [
+    [
+     "barra"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "costas_medias"
+   ],
+   "secondary": [
+    "biceps",
+    "dorsais"
+   ]
+  },
+  {
+   "key": "remada_curvada_barra",
+   "name": "Remada curvada com barra",
+   "source_id": "Bent_Over_Barbell_Row",
+   "equipment": [
+    [
+     "barra"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "costas_medias"
+   ],
+   "secondary": [
+    "biceps",
+    "dorsais",
+    "ombros"
+   ]
+  },
+  {
+   "key": "remada_curvada_halteres",
+   "name": "Remada curvada com halteres",
+   "source_id": "Bent_Over_Two-Dumbbell_Row",
+   "equipment": [
+    [
+     "halteres"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "costas_medias"
+   ],
+   "secondary": [
+    "biceps",
+    "dorsais",
+    "ombros"
+   ]
+  },
+  {
+   "key": "remada_inclinada_halteres",
+   "name": "Remada no banco inclinado com halteres",
+   "source_id": "Dumbbell_Incline_Row",
+   "equipment": [
+    [
+     "banco",
+     "halteres"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "costas_medias"
+   ],
+   "secondary": [
+    "biceps",
+    "antebracos",
+    "dorsais",
+    "ombros"
+   ]
+  },
+  {
+   "key": "remada_invertida",
+   "name": "Remada invertida",
+   "source_id": "Inverted_Row",
+   "equipment": [
+    [
+     "barra_fixa"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "costas_medias"
+   ],
+   "secondary": [
+    "dorsais"
+   ]
+  },
+  {
+   "key": "remada_maquina",
+   "name": "Remada na máquina",
+   "source_id": "Leverage_Iso_Row",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "dorsais"
+   ],
+   "secondary": [
+    "biceps",
+    "costas_medias"
+   ]
+  },
+  {
+   "key": "remada_unilateral_halter",
+   "name": "Remada unilateral com halter (serrote)",
+   "source_id": "One-Arm_Dumbbell_Row",
+   "equipment": [
+    [
+     "banco",
+     "halteres"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "costas_medias"
+   ],
+   "secondary": [
+    "biceps",
+    "dorsais",
+    "ombros"
+   ]
+  },
+  {
+   "key": "remada_unilateral_kettlebell",
+   "name": "Remada unilateral com kettlebell",
+   "source_id": "One-Arm_Kettlebell_Row",
+   "equipment": [
+    [
+     "kettlebell"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "costas_medias"
+   ],
+   "secondary": [
+    "biceps",
+    "dorsais"
+   ]
+  },
+  {
+   "key": "roda_abdominal",
+   "name": "Roda abdominal",
+   "source_id": "Ab_Roller",
+   "equipment": [
+    []
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "abdomen"
+   ],
+   "secondary": [
+    "ombros"
+   ]
+  },
+  {
+   "key": "rosca_alternada",
+   "name": "Rosca alternada com halteres",
+   "source_id": "Dumbbell_Alternate_Bicep_Curl",
+   "equipment": [
+    [
+     "halteres"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "antebracos"
+   ]
+  },
+  {
+   "key": "rosca_barra_w",
+   "name": "Rosca com barra W",
+   "source_id": "EZ-Bar_Curl",
+   "equipment": [
+    [
+     "barra"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "rosca_concentrada",
+   "name": "Rosca concentrada",
+   "source_id": "Concentration_Curls",
+   "equipment": [
+    [
+     "banco",
+     "halteres"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "antebracos"
+   ]
+  },
+  {
+   "key": "rosca_direta_barra",
+   "name": "Rosca direta com barra",
+   "source_id": "Barbell_Curl",
+   "equipment": [
+    [
+     "barra"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "antebracos"
+   ]
+  },
+  {
+   "key": "rosca_halter",
+   "name": "Rosca com halteres",
+   "source_id": "Dumbbell_Bicep_Curl",
+   "equipment": [
+    [
+     "halteres"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "antebracos"
+   ],
+   "analysis": "rosca_halter"
+  },
+  {
+   "key": "rosca_inclinada",
+   "name": "Rosca no banco inclinado",
+   "source_id": "Incline_Dumbbell_Curl",
+   "equipment": [
+    [
+     "banco",
+     "halteres"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "rosca_martelo",
+   "name": "Rosca martelo",
+   "source_id": "Hammer_Curls",
+   "equipment": [
+    [
+     "halteres"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "rosca_martelo_corda",
+   "name": "Rosca martelo na polia com corda",
+   "source_id": "Cable_Hammer_Curls_-_Rope_Attachment",
+   "equipment": [
+    [
+     "polia"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "rosca_polia",
+   "name": "Rosca na polia",
+   "source_id": "Standing_Biceps_Cable_Curl",
+   "equipment": [
+    [
+     "polia"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "rosca_scott_barra",
+   "name": "Rosca Scott com barra",
+   "source_id": "Preacher_Curl",
+   "equipment": [
+    [
+     "banco",
+     "barra"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "rosca_scott_maquina",
+   "name": "Rosca Scott na máquina",
+   "source_id": "Machine_Preacher_Curls",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "rosca_zottman",
+   "name": "Rosca Zottman",
+   "source_id": "Zottman_Curl",
+   "equipment": [
+    [
+     "halteres"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "intermediario",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "antebracos"
+   ]
+  },
+  {
+   "key": "stiff_barra",
+   "name": "Stiff com barra",
+   "source_id": "Stiff-Legged_Barbell_Deadlift",
+   "equipment": [
+    [
+     "barra"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "posteriores_coxa"
+   ],
+   "secondary": [
+    "gluteos",
+    "lombar"
+   ]
+  },
+  {
+   "key": "stiff_halteres",
+   "name": "Stiff com halteres",
+   "source_id": "Stiff-Legged_Dumbbell_Deadlift",
+   "equipment": [
+    [
+     "halteres"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "posteriores_coxa"
+   ],
+   "secondary": [
+    "gluteos",
+    "lombar"
+   ]
+  },
+  {
+   "key": "subida_no_banco",
+   "name": "Subida no banco (step-up)",
+   "source_id": "Step-up_with_Knee_Raise",
+   "equipment": [
+    [
+     "banco"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "gluteos"
+   ],
+   "secondary": [
+    "posteriores_coxa",
+    "quadriceps"
+   ]
+  },
+  {
+   "key": "superman",
+   "name": "Superman (extensão lombar no chão)",
+   "source_id": "Superman",
+   "equipment": [
+    []
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "lombar"
+   ],
+   "secondary": [
+    "gluteos",
+    "posteriores_coxa"
+   ]
+  },
+  {
+   "key": "supino_declinado_barra",
+   "name": "Supino declinado com barra",
+   "source_id": "Decline_Barbell_Bench_Press",
+   "equipment": [
+    [
+     "banco",
+     "barra"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "peito"
+   ],
+   "secondary": [
+    "ombros",
+    "triceps"
+   ]
+  },
+  {
+   "key": "supino_elastico",
+   "name": "Supino com elástico",
+   "source_id": "Bench_Press_-_With_Bands",
+   "equipment": [
+    [
+     "elasticos"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "peito"
+   ],
+   "secondary": [
+    "ombros",
+    "triceps"
+   ]
+  },
+  {
+   "key": "supino_fechado",
+   "name": "Supino fechado",
+   "source_id": "Close-Grip_Barbell_Bench_Press",
+   "equipment": [
+    [
+     "banco",
+     "barra"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [
+    "peito",
+    "ombros"
+   ]
+  },
+  {
+   "key": "supino_inclinado_barra",
+   "name": "Supino inclinado com barra",
+   "source_id": "Barbell_Incline_Bench_Press_-_Medium_Grip",
+   "equipment": [
+    [
+     "banco",
+     "barra"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "peito"
+   ],
+   "secondary": [
+    "ombros",
+    "triceps"
+   ]
+  },
+  {
+   "key": "supino_inclinado_halteres",
+   "name": "Supino inclinado com halteres",
+   "source_id": "Incline_Dumbbell_Press",
+   "equipment": [
+    [
+     "banco",
+     "halteres"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "peito"
+   ],
+   "secondary": [
+    "ombros",
+    "triceps"
+   ]
+  },
+  {
+   "key": "supino_inclinado_maquina",
+   "name": "Supino inclinado na máquina",
+   "source_id": "Leverage_Incline_Chest_Press",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "peito"
+   ],
+   "secondary": [
+    "ombros",
+    "triceps"
+   ]
+  },
+  {
+   "key": "supino_maquina",
+   "name": "Supino na máquina",
+   "source_id": "Machine_Bench_Press",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "peito"
+   ],
+   "secondary": [
+    "ombros",
+    "triceps"
+   ]
+  },
+  {
+   "key": "supino_reto_barra",
+   "name": "Supino reto com barra",
+   "source_id": "Barbell_Bench_Press_-_Medium_Grip",
+   "equipment": [
+    [
+     "banco",
+     "barra"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "peito"
+   ],
+   "secondary": [
+    "ombros",
+    "triceps"
+   ]
+  },
+  {
+   "key": "supino_reto_halteres",
+   "name": "Supino reto com halteres",
+   "source_id": "Dumbbell_Bench_Press",
+   "equipment": [
+    [
+     "banco",
+     "halteres"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "peito"
+   ],
+   "secondary": [
+    "ombros",
+    "triceps"
+   ]
+  },
+  {
+   "key": "supino_smith",
+   "name": "Supino no Smith",
+   "source_id": "Smith_Machine_Bench_Press",
+   "equipment": [
+    [
+     "banco",
+     "maquinas"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "iniciante",
+   "primary": [
+    "peito"
+   ],
+   "secondary": [
+    "ombros",
+    "triceps"
+   ]
+  },
+  {
+   "key": "swing_kettlebell",
+   "name": "Swing com kettlebell",
+   "source_id": "One-Arm_Kettlebell_Swings",
+   "equipment": [
+    [
+     "kettlebell"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "posteriores_coxa"
+   ],
+   "secondary": [
+    "panturrilhas",
+    "gluteos",
+    "lombar",
+    "ombros"
+   ]
+  },
+  {
+   "key": "terra_romeno_barra",
+   "name": "Terra romeno com barra",
+   "source_id": "Romanian_Deadlift",
+   "equipment": [
+    [
+     "barra"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "posteriores_coxa"
+   ],
+   "secondary": [
+    "panturrilhas",
+    "gluteos",
+    "lombar"
+   ]
+  },
+  {
+   "key": "terra_sumo",
+   "name": "Levantamento terra sumô",
+   "source_id": "Sumo_Deadlift",
+   "equipment": [
+    [
+     "barra"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "posteriores_coxa"
+   ],
+   "secondary": [
+    "adutores",
+    "antebracos",
+    "gluteos",
+    "lombar",
+    "costas_medias",
+    "quadriceps",
+    "trapezio"
+   ]
+  },
+  {
+   "key": "terra_unilateral_kettlebell",
+   "name": "Terra unilateral com kettlebell",
+   "source_id": "Kettlebell_One-Legged_Deadlift",
+   "equipment": [
+    [
+     "kettlebell"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "posteriores_coxa"
+   ],
+   "secondary": [
+    "gluteos",
+    "lombar"
+   ]
+  },
+  {
+   "key": "thruster_kettlebell",
+   "name": "Thruster com kettlebell",
+   "source_id": "Kettlebell_Thruster",
+   "equipment": [
+    [
+     "kettlebell"
+    ]
+   ],
+   "mechanic": "multiarticular",
+   "level": "intermediario",
+   "primary": [
+    "ombros"
+   ],
+   "secondary": [
+    "quadriceps",
+    "triceps"
+   ]
+  },
+  {
+   "key": "triceps_coice",
+   "name": "Tríceps coice com halter",
+   "source_id": "Tricep_Dumbbell_Kickback",
+   "equipment": [
+    [
+     "halteres"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "triceps_corda",
+   "name": "Tríceps na polia com corda",
+   "source_id": "Triceps_Pushdown_-_Rope_Attachment",
+   "equipment": [
+    [
+     "polia"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "triceps_frances_corda",
+   "name": "Tríceps francês na polia com corda",
+   "source_id": "Triceps_Overhead_Extension_with_Rope",
+   "equipment": [
+    [
+     "polia"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "triceps_frances_halter",
+   "name": "Tríceps francês com halter",
+   "source_id": "Standing_Dumbbell_Triceps_Extension",
+   "equipment": [
+    [
+     "halteres"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "triceps_maquina",
+   "name": "Tríceps na máquina",
+   "source_id": "Machine_Triceps_Extension",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "triceps_polia_barra",
+   "name": "Tríceps na polia com barra",
+   "source_id": "Triceps_Pushdown",
+   "equipment": [
+    [
+     "polia"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "triceps_testa",
+   "name": "Tríceps testa com barra",
+   "source_id": "EZ-Bar_Skullcrusher",
+   "equipment": [
+    [
+     "banco",
+     "barra"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [
+    "antebracos"
+   ]
+  },
+  {
+   "key": "triceps_testa_elastico",
+   "name": "Tríceps testa com elástico",
+   "source_id": "Band_Skull_Crusher",
+   "equipment": [
+    [
+     "elasticos"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": []
+  },
+  {
+   "key": "triceps_testa_halteres",
+   "name": "Tríceps testa com halteres",
+   "source_id": "Lying_Dumbbell_Tricep_Extension",
+   "equipment": [
+    [
+     "banco",
+     "halteres"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "intermediario",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [
+    "peito",
+    "ombros"
+   ]
+  },
+  {
+   "key": "voador_maquina",
+   "name": "Voador (peck deck)",
+   "source_id": "Butterfly",
+   "equipment": [
+    [
+     "maquinas"
+    ]
+   ],
+   "mechanic": "isolado",
+   "level": "iniciante",
+   "primary": [
+    "peito"
+   ],
+   "secondary": []
+  }
+ ]
+}

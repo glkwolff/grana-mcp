@@ -40,7 +40,7 @@ Peso, altura, ano de nascimento, sexo (só para a fórmula do metabolismo), rest
 
 ## Treino
 
-O plano de treino de cada pessoa (dias, exercícios, séries e faixa de reps), os dias marcados como feitos e o placar ficam só no SQLite local. Toda a casa vê o plano, os treinos feitos, a nota e o placar na aba Treino, e eles entram no retrato da casa que o modelo recebe no chat. Nada disso vai para outro serviço. Para apagar: `set_workout_plan` com a lista vazia (no chat, "apaga meu plano de treino") remove o plano; o treino de hoje se desmarca na própria aba, e o de até 7 dias atrás, pelo chat. Registros mais antigos só saem apagando o banco (veja "Apagar tudo").
+O plano de treino de cada pessoa (dias, exercícios, séries e faixa de reps), os dias marcados como feitos e o placar ficam só no SQLite local. Toda a casa vê o plano, os treinos feitos, a nota e o placar na aba Treino, e eles entram no retrato da casa que o modelo recebe no chat. Nada disso vai para outro serviço. O **perfil de treino** (objetivo, dias, tempo, equipamento, nível, preferências e restrições físicas) também fica só no SQLite local. As restrições são **dado de saúde** (LGPD, art. 5º, II): não entram no retrato da casa e só chegam ao modelo pela ferramenta `training_profile`, quando ele monta ou revisa o plano. Guarde só o necessário (ex.: "evitar agachamento profundo"), sem diagnóstico. Para apagar: `set_workout_plan` com a lista vazia (no chat, "apaga meu plano de treino") remove o plano; o treino de hoje se desmarca na própria aba, e o de até 7 dias atrás, pelo chat. Registros mais antigos só saem apagando o banco (veja "Apagar tudo").
 
 ## Texto de terceiros é dado, não instrução
 

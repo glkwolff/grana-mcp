@@ -117,7 +117,7 @@ A aba **Cozinha** e as ferramentas `kitchen_status`, `set_diet_profile`, `set_ki
 
 ## Treino (plano e placar)
 
-A aba **Treino** e as ferramentas `set_workout_plan`, `workout_plan`, `log_workout` e `workout_week` guardam o plano semanal de cada pessoa e o placar da casa. O plano é combinado no chat e os pontos são calculados em código, não pelo modelo. Regras, semântica do placar e roteiro de teste: [treino.md](treino.md).
+A aba **Treino** e as ferramentas `set_workout_plan`, `workout_plan`, `log_workout` e `workout_week` guardam o plano semanal de cada pessoa e o placar da casa. Para montar o plano, o chat usa `set_training_profile`, `training_profile`, `exercise_catalog`, `training_guidelines` e `check_workout_plan`: o modelo propõe, um validador em Python confere (catálogo, equipamento, dias, tempo, volume e frequência por grupo). Os pontos são calculados em código, não pelo modelo. Regras, semântica do placar e roteiro de teste: [treino.md](treino.md).
 
 ## Mexer na página
 

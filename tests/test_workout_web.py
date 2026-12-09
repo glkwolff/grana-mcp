@@ -55,6 +55,34 @@ def test_mcp_tools(conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch) ->
         asyncio.run(server.call_tool("log_workout", {"day": "2026-01-01"}))
 
 
+def test_mcp_profile_catalog_and_check_tools(
+    conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GRANA_ACTOR", "ana")
+    server = build_server(config.db_path(), lambda: TODAY)
+
+    def call(name: str, args: dict[str, object]) -> dict[str, object]:
+        result = asyncio.run(server.call_tool(name, args))
+        assert isinstance(result, CallToolResult) and not result.is_error
+        assert isinstance(result.structured_content, dict)
+        return result.structured_content
+
+    call("set_training_profile", {"person": "ana", "goal": "saude", "days": [1, 4],
+                                  "minutes": 30, "equipment": ["elasticos"],
+                                  "level": "iniciante", "restrictions": "joelho"})  # fmt: skip
+    assert call("training_profile", {})["summary"] == "Perfil de treino de ana."
+    assert call("exercise_catalog", {"equipment": ["elasticos"], "muscle": "costas"})["exercises"]
+    assert "ACSM" in str(call("training_guidelines", {})["text"])
+    days = [{"weekday": 1, "exercises": [{"key": "agachamento_elastico", "sets": 2}]}]
+    checked = call("check_workout_plan", {"person": "ana", "days": days})
+    assert checked["ok"] is True and checked["warnings"]
+    with pytest.raises(ToolError, match="Plano não salvo"):
+        asyncio.run(server.call_tool("set_workout_plan", {"person": "ana", "days": [
+            {"weekday": 0, "exercises": [{"key": "leg_press", "sets": 3}]}]}))  # fmt: skip
+    with pytest.raises(ToolError, match="goal"):
+        asyncio.run(server.call_tool("set_training_profile", {"person": "ana", "goal": "x"}))
+
+
 def test_snapshot_carries_plan_and_score(conn: sqlite3.Connection) -> None:
     wt().set_workout_plan("ana", MON_WED_FRI)
     wt().log_workout()

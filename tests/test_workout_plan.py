@@ -30,9 +30,10 @@ def test_plan_is_saved_per_person_and_read_back(conn: sqlite3.Connection) -> Non
     assert (ana["person"], bia) == ("Ana", {"person": "Bia", "days": []})
     assert [d["day"] for d in ana["days"]] == ["seg", "qua", "sex"]
     assert ana["days"][0]["name"] == "Treino A"
+    extra = {"note": None, "key": None, "superset": None, "analysis": None}
     assert ana["days"][0]["exercises"] == [
-        {"exercise": "Supino", "sets": 3, "reps": "8-12", "note": None},
-        {"exercise": "Remada", "sets": 3, "reps": "8-12", "note": None},
+        {"exercise": "Supino", "sets": 3, "reps": "8-12", **extra},
+        {"exercise": "Remada", "sets": 3, "reps": "8-12", **extra},
     ]
     assert plan["summary"] == "Plano de treino: Ana."
     # one person's plan: the other one's is untouched and not shown

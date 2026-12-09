@@ -1,0 +1,42 @@
+# Diretrizes que o validador (workout/check.py) usa para conferir um plano.
+# Fonte de cada número no comentário. "chute" = escolha nossa, sem número na literatura:
+# ajuste à vontade. Não acrescente regra que não esteja em guidelines.md.
+
+# Grupos principais que o validador confere (volume e frequência). Agrupar os músculos do
+# catálogo assim é escolha nossa. Panturrilhas, abdômen, lombar, trapézio etc. ficam de fora.
+[groups]
+peito = ["peito"]
+costas = ["dorsais", "costas_medias"]
+ombros = ["ombros"]
+biceps = ["biceps"]
+triceps = ["triceps"]
+quadriceps = ["quadriceps"]
+posteriores_coxa = ["posteriores_coxa"]
+gluteos = ["gluteos"]
+
+[volume]
+# Séries por grupo por semana, contagem fracionada: 1 por série em que o grupo é músculo
+# principal, 0,5 quando é secundário (método com melhor ajuste em Pelland et al., preprint).
+primary = 1.0
+secondary = 0.5
+min_sets = 4            # mínimo: ACSM 2026; Iversen et al. 2021
+beginner_max_sets = 20  # chute: acima disso, aviso de volume alto para iniciante
+
+[volume.target]         # alvo por objetivo (aviso quando abaixo)
+hipertrofia = 10        # ~10 séries/grupo/semana: ACSM 2026; Pelland et al. (preprint)
+forca = 4               # chute: a diretriz de força fala em 2-3 séries por exercício (ACSM 2026)
+saude = 4               # chute: o mínimo de 4 vale também para saúde
+
+[frequency]
+min_per_week = 2        # cada grupo principal >= 2x/semana: ACSM 2026
+
+[time]
+seconds_per_rep = 3.5   # chute
+warmup_min = 5          # chute: aquecimento só específico (Iversen et al. 2021)
+default_reps = 10       # chute: quando o exercício não tem faixa de reps
+tolerance = 0.10        # o plano pode passar até 10% do tempo combinado
+
+[time.rest_seconds]     # descanso entre séries por objetivo
+hipertrofia = 105       # 90-120 s; > 60 s tende a ser melhor (Singer et al. 2024); o número é chute
+forca = 180             # chute: cargas pesadas pedem descanso maior
+saude = 90              # chute

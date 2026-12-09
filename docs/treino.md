@@ -1,6 +1,6 @@
 # Treino: plano semanal e placar
 
-Estado: **Fase 1** (plano + placar). Ainda não existem: o assistente montando o plano a partir de um perfil com validador, e a análise de execução por vídeo.
+Estado: plano + placar (Fase 1) e o assistente montando o plano a partir de um perfil, com validador (Fase 2). A análise por vídeo está descrita mais abaixo.
 
 ## O que existe
 
@@ -39,9 +39,33 @@ Os valores ficam em `src/grana_mcp/workout/score.py` (`PTS_SESSION`, `PTS_FULL_W
 - **Sequência** olha até 26 semanas para trás.
 - **Semana e "hoje"** usam o fuso de São Paulo.
 
+## O assistente monta o plano (Fase 2)
+
+O chat roda sem internet (`--tools ""`), então a evidência mora no repositório e chega ao modelo por ferramentas. O modelo propõe; o código confere.
+
+- **Perfil de treino** (`set_training_profile`, `training_profile`): objetivo (`hipertrofia`, `forca`, `saude`), dias disponíveis, minutos por sessão, equipamento, nível, exercícios preferidos e evitados, grupos prioritários e restrições (texto curto). Fica no SQLite, uma linha por pessoa. As restrições são dado de saúde: não entram no retrato da casa e só chegam ao modelo por `training_profile`.
+- **Catálogo** (`exercise_catalog`): 145 exercícios comuns de academia e de casa, curados do [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (domínio público). Os músculos e o nível vêm de lá; a chave, o nome em pt-BR, o equipamento e o "mechanic" que faltava estão em `scripts/catalog_curation.toml`. Para regenerar: `python3 -I scripts/build_catalog.py <exercises.json baixado>`. **A curadoria foi feita pelo Claude e precisa de revisão humana** (nomes e equipamento).
+- **Diretrizes** (`training_guidelines`): `workout/guidelines.md` (texto com as referências) e `workout/guidelines.toml` (os números que o validador usa, com a fonte em comentário; os chutes estão marcados).
+- **Validador** (`check_workout_plan`, e o próprio `set_workout_plan` quando a pessoa tem perfil):
+  - Erros, que impedem salvar: exercício fora do catálogo, equipamento que a pessoa não tem, dia fora dos disponíveis, tempo estimado acima do combinado + 10%.
+  - Avisos, que o modelo explica: grupo principal com menos de 4 séries/semana ou abaixo do alvo do objetivo (~10 para hipertrofia), grupo treinado só 1x/semana, exercício evitado, mais de 20 séries/semana num grupo para iniciante (chute).
+  - Séries por grupo: contagem fracionada (1 para músculo principal, 0,5 para secundário).
+  - Tempo estimado (suposição nossa): aquecimento de 5 min + Σ séries × (reps médias × 3,5 s + descanso do objetivo). Num superset, o descanso é um por rodada.
+- **Sem perfil**, o `set_workout_plan` continua aceitando nomes livres, como na Fase 1.
+- **Fora do escopo:** plano "terapêutico". Com dor ou lesão, o assistente exclui os exercícios e sugere um profissional.
+
+### Cenários conferidos (em `tests/test_workout_check.py`)
+
+| Cenário | Plano de exemplo | Resultado |
+|---|---|---|
+| Hipertrofia, iniciante, 3x/semana (seg/qua/sex), 60 min, academia completa | Corpo inteiro A/B/A: leg press, supino com halteres, puxada, terra romeno, desenvolvimento, rosca (ou goblet, supino inclinado na máquina, remada baixa, mesa flexora, elevação pélvica, tríceps corda), 2-3 séries de 8-12 | sem erros, ~42 min por dia; avisos de volume um pouco abaixo do alvo de ~10 (8,5 a 9,5 séries) em seis grupos, para o modelo explicar ou ajustar |
+| Saúde, 2x/semana (ter/sex), 30 min, só elásticos e peso corporal | Agachamento com elástico, flexão inclinada, remada baixa com elástico, ponte unilateral, flexão de joelho com elástico, desenvolvimento com elástico, 2 séries | sem erros, ~30 min por dia (dentro dos 30 min + 10%) |
+
+A conversa em si (perguntar o que falta, mostrar, esperar o "ok") depende do modelo e só pode ser testada no chat.
+
 ## Roteiro de teste manual (ainda não feito em aparelho real)
 
-1. No chat: "quero combinar meu plano de treino". Conferir que o assistente pergunta, mostra o plano e só salva depois do "ok".
+1. No chat: "quero combinar meu plano de treino". Conferir que o assistente pergunta o que falta do perfil (objetivo, dias, tempo, equipamento, nível), propõe usando exercícios do catálogo, mostra o tempo estimado e o porquê de cada escolha citando a diretriz, e só salva depois do "ok". Repetir dizendo "tenho dor no joelho": ele deve excluir os exercícios e sugerir um profissional, sem montar plano "terapêutico".
 2. Aba Treino num dia do plano: aparece o treino de hoje e o botão "Fiz o treino de hoje". Tocar: vira "Treino de hoje feito ✓", o placar sobe 3 pontos e o dia fica marcado.
 3. "desfazer": volta ao estado anterior.
 4. Num dia de descanso: sem botão, com o aviso de que descanso não tira ponto.

@@ -15,7 +15,7 @@ from typing import Any
 
 from grana_mcp.kitchen.store import monday, person_id
 from grana_mcp.store import db
-from grana_mcp.workout import plan, score, store
+from grana_mcp.workout import catalog, check, plan, profile, score, store
 from grana_mcp.workout.store import WorkoutError
 
 NO_PLAN = "combine um plano no chat"
@@ -72,9 +72,88 @@ class WorkoutTools:
     # --- plan ---
 
     def set_workout_plan(self, person: str, days: Any) -> dict[str, Any]:
+        """Save the plan. With a training profile, the validator runs first: errors refuse
+        the plan, warnings come back for the model to explain."""
+        parsed = plan.parse(days)
         with self._conn() as conn:
-            msg = plan.set_plan(conn, person, days, self.actor())
+            pid = person_id(conn, person)
+            prof = profile.get(conn, pid)
+            result = check.check_plan(parsed, prof) if prof else None
+            if result and result["errors"]:
+                raise WorkoutError("Plano não salvo: " + "; ".join(result["errors"]))
+            msg = plan.save(conn, pid, parsed, self.actor())
+        out: dict[str, Any] = {"ok": True, "summary": msg}
+        if result:
+            out["warnings"] = result["warnings"]
+            out["minutes_by_day"] = result["minutes_by_day"]
+        return out
+
+    def check_workout_plan(self, person: str, days: Any) -> dict[str, Any]:
+        parsed = plan.parse(days)
+        with self._conn() as conn:
+            prof = profile.get(conn, person_id(conn, person))
+        if not prof:
+            raise WorkoutError("sem perfil de treino: combine antes com set_training_profile")
+        return check.check_plan(parsed, prof)
+
+    # --- profile, catalog, guidelines ---
+
+    def set_training_profile(self, person: str, **fields: Any) -> dict[str, Any]:
+        with self._conn() as conn:
+            msg = profile.set_profile(conn, person, self.actor(), **fields)
         return {"ok": True, "summary": msg}
+
+    def training_profile(self, person: str | None = None) -> dict[str, Any]:
+        with self._conn() as conn:
+            pid = person_id(conn, self._who(person))
+            prof = profile.get(conn, pid)
+        if not prof:
+            return {
+                "person": pid,
+                "profile": None,
+                "summary": f"{pid} ainda não tem perfil de treino.",
+            }
+        missing = prof["missing"]
+        summary = f"Perfil de treino de {pid}" + (
+            f"; falta {', '.join(missing)}." if missing else "."
+        )
+        return {"person": pid, "profile": prof, "summary": summary}
+
+    def exercise_catalog(
+        self, equipment: list[str] | None = None, muscle: str | None = None
+    ) -> dict[str, Any]:
+        items = list(catalog.exercises().values())
+        if equipment is not None:
+            have = catalog.available([str(e).strip().lower() for e in equipment])
+            items = [e for e in items if catalog.can_do(e, have)]
+        if muscle:
+            m = muscle.strip().lower()
+            muscles = set(catalog.groups().get(m, [m]))
+            if not muscles & set(catalog.muscles()):
+                raise WorkoutError(
+                    "muscle: um grupo (" + ", ".join(catalog.groups()) + ") ou músculo do catálogo"
+                )
+            items = [e for e in items if muscles & set(e["primary"])]
+        out = [
+            {
+                k: e[k]
+                for k in ("key", "name", "equipment", "mechanic", "level", "primary", "secondary")
+            }
+            for e in items
+        ]
+        return {
+            "exercises": out,
+            "groups": catalog.groups(),
+            "source": "free-exercise-db (domínio público), nomes e equipamento curados",
+            "summary": f"{len(out)} exercício(s).",
+        }
+
+    def training_guidelines(self) -> dict[str, Any]:
+        return {
+            "text": catalog.guidelines_text(),
+            "numbers": catalog.guidelines(),
+            "summary": "Diretrizes para montar o plano (cite-as ao explicar).",
+        }
 
     def workout_plan(self, person: str | None = None) -> dict[str, Any]:
         """The saved plan of one person, or of everyone in the house."""
