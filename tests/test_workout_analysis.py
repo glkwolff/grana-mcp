@@ -183,3 +183,14 @@ def test_filming_hint_comes_from_the_view() -> None:
         "view": "lateral",
         "hint": "Filme de lado, com o corpo inteiro no quadro e boa luz.",
     }
+
+
+def test_a_declared_variant_does_not_flag_what_it_ignores() -> None:
+    c = Curl(shoulder_forward=40, trunk_lean=18)
+    base = analysis.analyze("rosca_halter", frames(c), c.fps, c.width, c.height)
+    cheat = analysis.analyze("rosca_halter_roubada", frames(c), c.fps, c.width, c.height)
+    assert flags(base) == {"ombro_ajudando", "tronco_balancando"}
+    assert flags(cheat) == set() and cheat["exercise"] == "rosca_halter_roubada"
+    lazy = Curl(extension=130, shoulder_forward=40)  # what it doesn't ignore still flags
+    got = analysis.analyze("rosca_halter_roubada", frames(lazy), 15, lazy.width, lazy.height)
+    assert flags(got) == {"extensao_incompleta"}

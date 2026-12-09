@@ -68,3 +68,40 @@ def test_exercises_toml_is_checked_on_load() -> None:
     with pytest.raises(ValueError, match="repetida"):
         rules.load(twice)
     assert set(rules.exercises()) >= {"rosca_halter"}
+
+
+VARIANT = """
+[ex_roubada]
+inherits = "ex"
+name = "Ex roubada"
+ignores = ["a"]
+"""
+
+
+def test_variants_inherit_and_switch_rules_off() -> None:
+    got = rules.load(BASE + VARIANT)
+    assert got["ex_roubada"]["rules"] == [] and got["ex_roubada"]["view"] == "lateral"
+    assert got["ex_roubada"]["base"] == "ex" and got["ex"]["base"] == "ex"
+    assert got["ex"]["rules"][0]["key"] == "a"  # the base is untouched
+    real = rules.get("rosca_halter_roubada")
+    assert real is not None
+    assert [r["key"] for r in real["rules"]] == ["extensao_incompleta"]
+    assert real["camera"] == rules.exercises()["rosca_halter"]["camera"]
+    assert rules.variants("rosca_halter") == ["rosca_halter_roubada"]
+    assert rules.base_of("rosca_halter_roubada") == "rosca_halter"
+    assert rules.base_of("rosca_halter") == "rosca_halter"
+    assert rules.base_of("supino") == "supino"  # unknown: its own base
+
+
+@pytest.mark.parametrize(
+    ("variant", "message"),
+    [
+        (VARIANT.replace('inherits = "ex"', 'inherits = "nada"'), "não existe"),
+        (VARIANT.replace('["a"]', '["b"]'), "regra inexistente: b"),
+        (VARIANT + '\n[ex_dupla]\ninherits = "ex_roubada"\n', "um nível só"),
+        (VARIANT.replace('name = "Ex roubada"', "rules_version = 2"), "não pode ter"),
+    ],
+)
+def test_bad_variants_fail_on_load(variant: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        rules.load(BASE + variant)

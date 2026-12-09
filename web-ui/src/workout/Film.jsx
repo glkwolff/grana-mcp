@@ -56,6 +56,7 @@ export function FilmSet({ pose, exercise, name, filming, post, onDone, onClose, 
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
   const [src, setSrc] = useState(null);
+  const [chosen, setChosen] = useState(exercise); // the base exercise or a declared variant
   const run = useRef(null); // {frames, width, height} kept only for the overlay
   const videoEl = useRef(null);
   const canvas = useRef(null);
@@ -73,7 +74,7 @@ export function FilmSet({ pose, exercise, name, filming, post, onDone, onClose, 
       const r = await analyze(landmarker, video, { fps: FPS, method: "seek", onProgress: setProgress });
       const frames = r.frames.map((f) => (f.points ? f.points.map((p) => p.map(round)) : null));
       run.current = { frames, width: r.width, height: r.height };
-      const data = await post("/api/workout/analyze", { exercise, fps: FPS, width: r.width, height: r.height, frames });
+      const data = await post("/api/workout/analyze", { exercise: chosen, fps: FPS, width: r.width, height: r.height, frames });
       setResult(data.set);
       setSrc(URL.createObjectURL(file));
       setStep("done");
@@ -116,6 +117,16 @@ export function FilmSet({ pose, exercise, name, filming, post, onDone, onClose, 
             <li>Celular parado (apoiado), uma série só, até 1 minuto.</li>
             <li>O vídeo não sai do seu celular: a análise roda aqui. O grana recebe só a posição de 12 pontos do corpo e guarda só as medidas de cada repetição.</li>
           </ul>
+          {filming?.variants?.length > 0 && (
+            <fieldset class="variant-pick">
+              <legend class="small">Como vai ser a série?</legend>
+              {[{ key: exercise, name: filming.name }, ...filming.variants].map((v) => (
+                <label key={v.key} class="small">
+                  <input type="radio" name="variant" checked={chosen === v.key} onChange={() => setChosen(v.key)} /> {v.name}
+                </label>
+              ))}
+            </fieldset>
+          )}
           {pose?.available ? (
             <label class="primary wide file-button">Escolher ou gravar o vídeo
               <input type="file" accept="video/*" capture="environment" hidden onChange={(e) => choose(e.currentTarget.files[0])} />

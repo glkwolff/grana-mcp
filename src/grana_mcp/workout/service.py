@@ -297,7 +297,9 @@ class WorkoutTools:
                 (d for d in plan.plans(conn).get(pid, []) if d["weekday"] == today.weekday()),
                 None,
             )
-            planned = day is not None and any(e["analysis"] == exercise for e in day["exercises"])
+            # A declared variant counts as its base exercise for the plan.
+            base = rules.base_of(exercise)
+            planned = day is not None and any(e["analysis"] == base for e in day["exercises"])
             set_id = sets.save(conn, pid, today, result, planned)
             if planned:
                 store.set_session(conn, pid, today, True, "video", self.actor())
@@ -376,8 +378,16 @@ class WorkoutTools:
             "pose": model.status(),
             "my_sets": mine,
             "analyses": {
-                key: {"name": ex["name"], **rules.filming(key)}
+                key: {
+                    "name": ex["name"],
+                    **rules.filming(key),
+                    "variants": [
+                        {"key": v, "name": rules.exercises()[v]["name"]}
+                        for v in rules.variants(key)
+                    ],
+                }
                 for key, ex in rules.exercises().items()
+                if ex["base"] == key
             },
             "clean_points": score.CLEAN_POINTS,
             "week_score": week["week_score"],

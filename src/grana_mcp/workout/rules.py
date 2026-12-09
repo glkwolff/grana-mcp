@@ -41,12 +41,54 @@ def _check_base(key: str, ex: dict[str, Any]) -> None:
         seen.add(rule["key"])
 
 
+_VARIANT_KEYS = {"inherits", "name", "ignores"}
+
+
+def _resolve(key: str, ex: dict[str, Any], data: dict[str, Any]) -> dict[str, Any]:
+    """A declared variant: its base's settings and rules, minus the rules it ignores. One
+    level only, and a variant can't change thresholds (only name and ignores)."""
+    extra = set(ex) - _VARIANT_KEYS
+    if extra:
+        raise ValueError(
+            f"exercises.toml [{key}]: variante não pode ter {', '.join(sorted(extra))}"
+        )
+    base_key = ex["inherits"]
+    base = data.get(base_key)
+    if base is None:
+        raise ValueError(f"exercises.toml [{key}]: inherits '{base_key}' não existe")
+    if "inherits" in base:
+        raise ValueError(
+            f"exercises.toml [{key}]: herança de um nível só ('{base_key}' é variante)"
+        )
+    known = {r["key"] for r in base["rules"]}
+    ignores = list(ex.get("ignores", []))
+    unknown = [k for k in ignores if k not in known]
+    if unknown:
+        raise ValueError(
+            f"exercises.toml [{key}]: ignores com regra inexistente: {', '.join(unknown)}"
+        )
+    return {
+        **base,
+        "name": ex.get("name", base["name"]),
+        "base": base_key,
+        "ignores": ignores,
+        "rules": [r for r in base["rules"] if r["key"] not in ignores],
+    }
+
+
 def load(text: str) -> dict[str, dict[str, Any]]:
-    """Parse and check exercises.toml."""
+    """Parse and check exercises.toml; variants (``inherits``) come out resolved."""
     data = tomllib.loads(text)
+    out = {}
     for key, ex in data.items():
+        if "inherits" in ex:
+            continue
         _check_base(key, ex)
-    return data
+        out[key] = {**ex, "base": key, "ignores": []}
+    for key, ex in data.items():
+        if "inherits" in ex:
+            out[key] = _resolve(key, ex, data)
+    return out
 
 
 @cache
@@ -56,6 +98,17 @@ def exercises() -> dict[str, dict[str, Any]]:
 
 def get(key: str) -> dict[str, Any] | None:
     return exercises().get(key)
+
+
+def base_of(key: str) -> str:
+    """The exercise a variant declares it inherits from (an exercise is its own base)."""
+    ex = get(key)
+    return str(ex["base"]) if ex else key
+
+
+def variants(base: str) -> list[str]:
+    """Declared variants of ``base``, in file order."""
+    return [k for k, ex in exercises().items() if k != base and ex["base"] == base]
 
 
 def flags(metrics: dict[str, float | None], rules: list[dict[str, Any]]) -> list[str]:

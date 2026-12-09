@@ -97,6 +97,7 @@ No card "Hoje", um exercício do plano com análise (por enquanto só a rosca co
 | `ombro_ajudando` | o braço se afasta do tronco mais de 25° durante a repetição |
 | `tronco_balancando` | a inclinação do tronco varia mais de 10° durante a repetição |
 
+   - **Variantes declaradas:** um movimento feito de um jeito de propósito, por exemplo a `rosca_halter_roubada`. A variante herda tudo da rosca e desliga regras (`ignores`); não pode mudar limites, e a herança tem um nível só, conferido ao carregar o TOML. A pessoa escolhe a variante antes de filmar ("Como vai ser a série?"). A variante nunca é detectada sozinha. Para o plano e para o bônus, ela conta como a rosca. Com o `CLEAN_POINTS` ligado, as regras ignoradas simplesmente não contam. A referência de extensão é por exercício gravado: a variante não usa as séries "boa" da rosca normal.
 5. **O que fica guardado:** a série (dia, lado, quadros, % faltando, referência usada, se era do plano, rótulo) e, por repetição, as medidas e os alertas (`workout_set`, `workout_rep`, migration 0023).
    - Os pontos do corpo são descartados depois da análise; não existe coluna para eles e os logs têm só contagens e ids.
    - Um teste procura um valor-sentinela em todas as tabelas, no arquivo do banco e nos logs.

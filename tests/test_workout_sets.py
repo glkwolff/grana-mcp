@@ -231,3 +231,17 @@ def test_only_the_person_using_the_app_films(conn: sqlite3.Connection) -> None:
         wt(actor=None).analyze_set(payload(Curl()))
     last_week = wt(actor="ana", today=date(2026, 11, 18) + timedelta(days=7))
     assert last_week.page()["my_sets"] == []
+
+
+def test_a_variant_scores_as_the_planned_exercise(conn: sqlite3.Connection) -> None:
+    w = wt(actor="ana")
+    w.set_workout_plan("ana", [curl_day(w.today().weekday())])
+    got = w.analyze_set(payload(Curl(shoulder_forward=40), exercise="rosca_halter_roubada"))
+    assert got["planned"] is True and got["points"] == score.PTS_FILMED
+    assert got["flagged"] == 0 and got["name"] == "Rosca com halteres (roubada de propósito)"
+    page = w.page()
+    assert page["analyses"]["rosca_halter"]["variants"] == [
+        {"key": "rosca_halter_roubada", "name": "Rosca com halteres (roubada de propósito)"}
+    ]
+    assert "rosca_halter_roubada" not in page["analyses"]
+    assert page["week_score"]["bonus"] == 1

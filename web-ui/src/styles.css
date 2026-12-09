@@ -392,3 +392,5 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .label-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
 .label-row .chip { padding: 4px 10px; font-size: 13px; }
 .chip.on { border-color: var(--accent, #2fbf71); font-weight: 600; }
+.variant-pick { border: 0; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 4px; }
+.variant-pick legend { padding: 0; margin-bottom: 4px; }

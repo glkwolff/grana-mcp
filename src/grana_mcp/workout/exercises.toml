@@ -35,3 +35,12 @@ key = "tronco_balancando"
 metric = "trunk_swing"  # range of the trunk's tilt during the rep, degrees
 above = 10              # chute inicial, não calibrado
 text = "O tronco balançou: fique firme e use menos peso se precisar."
+
+# Variants: the same movement done a certain way on purpose. Declared, never detected: the
+# person picks one before filming. They inherit everything from the base and only switch
+# rules off (a variant can't change thresholds).
+
+[rosca_halter_roubada]
+inherits = "rosca_halter"
+name = "Rosca com halteres (roubada de propósito)"
+ignores = ["ombro_ajudando", "tronco_balancando"]
