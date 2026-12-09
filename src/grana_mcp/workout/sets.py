@@ -11,6 +11,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from grana_mcp.store.db import now_utc
+from grana_mcp.workout import analysis
 from grana_mcp.workout.store import WorkoutError
 
 LABELS = ("boa", "ruim", "roubei", "nao_sei")
@@ -18,6 +19,9 @@ RECENT = 10  # sets shown on the page
 REF_SETS = 10  # labelled sets looked at for the person's own extension reference
 # Per-rep phases (analysis.phases), informative only; null for sets filmed before v24.
 PHASES = ("base_s", "ascent_s", "top_s", "descent_s", "ascent_deg", "descent_deg")
+# Per-rep ruler (cm and m/s), informative only; null before v25 or when the video doesn't
+# allow it (no height, legs cut off, camera not from the side).
+RULER = analysis.RULER
 
 
 def save(
@@ -44,7 +48,8 @@ def save(
     conn.executemany(
         "INSERT INTO workout_rep (set_id, n, start_s, end_s, extension, flexion, extension_gap, "
         "shoulder_swing, trunk_swing, flags, base_s, ascent_s, top_s, descent_s, ascent_deg, "
-        "descent_deg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "descent_deg, wrist_travel_cm, peak_velocity_ms) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
             (
                 set_id,
@@ -58,6 +63,7 @@ def save(
                 r["trunk_swing"],
                 json.dumps(r["flags"]),
                 *(r.get(k) for k in PHASES),
+                *(r.get(k) for k in RULER),
             )
             for r in result["reps"]
         ],
@@ -115,11 +121,12 @@ def label(conn: sqlite3.Connection, pid: str, set_id: int, value: str | None) ->
 
 def reps(conn: sqlite3.Connection, set_id: int) -> list[dict[str, Any]]:
     cols = ("n", "start", "end", "extension", "flexion", "extension_gap", "shoulder_swing",
-            "trunk_swing", *PHASES)  # fmt: skip
+            "trunk_swing", *PHASES, *RULER)  # fmt: skip
     out = []
     for row in conn.execute(
         "SELECT n, start_s, end_s, extension, flexion, extension_gap, shoulder_swing, "
-        "trunk_swing, base_s, ascent_s, top_s, descent_s, ascent_deg, descent_deg, flags "
+        "trunk_swing, base_s, ascent_s, top_s, descent_s, ascent_deg, descent_deg, "
+        "wrist_travel_cm, peak_velocity_ms, flags "
         "FROM workout_rep WHERE set_id = ? ORDER BY n",
         (set_id,),
     ):

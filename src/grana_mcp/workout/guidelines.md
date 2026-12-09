@@ -34,6 +34,9 @@ propósito, porque a evidência não sustenta:
 
 - **Cadência:** repetições de 0,5 a 8 s geram hipertrofia parecida. A duração da subida e da
   descida é só informação: nunca vira alerta nem tira ponto. (Schoenfeld et al. 2015)
+- **Régua em cm e velocidade:** a distância e a velocidade do punho saem de uma escala aproximada,
+  pela altura da pessoa. São só para acompanhar: nunca viram alerta nem ponto, e não servem para
+  estimar quantas repetições sobravam. Escolha do projeto, não uma recomendação de estudo.
 - **Largura da pegada na puxada:** num estudo de EMG, a pegada pronada ativou mais o dorsal,
   independentemente da largura. Não sinalizar largura de pegada. (Lusk et al. 2010)
 - **Coluna/lombar pelo contorno das costas:** o detector de pose tem máscara de segmentação

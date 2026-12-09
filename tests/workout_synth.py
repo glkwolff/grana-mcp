@@ -26,6 +26,11 @@ class Curl:
     noise: float = 0.002  # normalized units, standard deviation
     drop: float = 0.0  # share of frames with no pose at all
     seed: int = 7
+    # Ruler (C1): with body_cm, the segments follow Drillis & Contini (Winter, Fig. 4.1) for a
+    # person that tall, drawn at px_per_cm; legs_visibility for knees and ankles (cut off).
+    body_cm: float | None = None
+    px_per_cm: float = 3.0
+    legs_visibility: float = 0.95
 
 
 def _wave(t: float, c: Curl) -> float:
@@ -40,6 +45,10 @@ def frames(c: Curl) -> list[Frame]:
     rnd = random.Random(c.seed)  # noqa: S311 - test data, not security
     h = c.height
     trunk, upper, fore, thigh, shin = 0.25 * h, 0.15 * h, 0.14 * h, 0.2 * h, 0.2 * h
+    if c.body_cm is not None:
+        body = c.body_cm * c.px_per_cm
+        # shoulder 0.818 H - hip 0.530 H; upper arm, forearm, thigh, leg as in analysis.SEGMENTS
+        trunk, upper, fore, thigh, shin = (f * body for f in (0.288, 0.186, 0.146, 0.245, 0.246))
     hip = (0.5 * c.width, 0.55 * h)
     # A simple 3D body turned ``turn`` degrees and projected: movement along the facing
     # direction shrinks by cos(turn); the two sides (half a shoulder width apart from the
@@ -65,9 +74,12 @@ def frames(c: Curl) -> list[Frame]:
         frame = []
         for p in (sh, el, wr, hip, kn, an):
             x = hip[0] + (p[0] - hip[0]) * cos_t
+            leg = p is kn or p is an
             for side in (0, 1):  # left (far from the camera at turn 0), right (near)
                 lateral = half_width * sin_t * (1 if side == 0 else -1)
                 vis = 0.95 if side == 1 else 0.4 + 0.55 * sin_t
+                if leg:
+                    vis = min(vis, c.legs_visibility)
                 frame.append(
                     [
                         (x + lateral) / c.width + rnd.gauss(0, c.noise),

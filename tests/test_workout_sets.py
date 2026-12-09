@@ -302,3 +302,35 @@ def test_phases_are_stored_with_each_rep(conn: sqlite3.Connection) -> None:
     ).fetchall()
     assert len(stored) == len(out["reps"]) and all(v is not None for row in stored for v in row)
     assert out["reps"][0]["ascent_s"] == stored[0][0]
+
+
+def test_the_ruler_uses_the_persons_height_and_is_stored(conn: sqlite3.Connection) -> None:
+    c = Curl(body_cm=170, shoulder_forward=0, trunk_lean=0)
+    # Without a height in the diet profile: no cm, no m/s, and the set still counts.
+    plain = wt().analyze_set(body(c))
+    assert plain["reps"] and all(r["wrist_travel_cm"] is None for r in plain["reps"])
+    assert plain["velocity_loss_pct"] is None
+    conn.execute(
+        "INSERT INTO diet_people (person_id, height_cm, updated_at) VALUES ('ana', 170, '1')"
+    )
+    conn.commit()
+    out = wt().analyze_set(body(c))
+    assert all(30 < r["wrist_travel_cm"] < 60 and 0.4 < r["peak_velocity_ms"] < 1.4
+               for r in out["reps"])  # fmt: skip
+    assert out["velocity_loss_pct"] is not None
+    stored = conn.execute(
+        "SELECT wrist_travel_cm, peak_velocity_ms FROM workout_rep WHERE set_id = ? ORDER BY n",
+        (out["id"],),
+    ).fetchall()
+    assert [tuple(r) for r in stored] == [
+        (r["wrist_travel_cm"], r["peak_velocity_ms"]) for r in out["reps"]
+    ]
+    # The ruler never changes the alerts: same flags as without a height.
+    assert [r["flags"] for r in out["reps"]] == [r["flags"] for r in plain["reps"]]
+    # Bia's height is never used for Ana's set (each set is scaled by its own person).
+    conn.execute(
+        "INSERT INTO diet_people (person_id, height_cm, updated_at) VALUES ('bia', 240, '1')"
+    )
+    conn.commit()
+    again = wt().analyze_set(body(c))
+    assert again["reps"][2]["wrist_travel_cm"] == out["reps"][2]["wrist_travel_cm"]

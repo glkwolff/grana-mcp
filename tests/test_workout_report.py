@@ -72,6 +72,10 @@ def test_set_detail_is_the_persons_own(conn: sqlite3.Connection) -> None:
     detail = wt().workout_set_detail(set_id)
     assert detail["exercise"] == "Rosca com halteres" and detail["alerts_calibrating"] is True
     assert {"ascent_s", "descent_s", "ascent_deg"} <= set(detail["reps"][0])
+    # C1: the ruler goes with its units (null here: no height in the diet profile).
+    assert {"wrist_travel_cm", "peak_velocity_ms"} <= set(detail["reps"][0])
+    assert {"wrist_travel_cm", "peak_velocity_ms", "velocity_loss_pct"} <= set(detail["units"])
+    assert detail["velocity_loss_pct"] is None
     assert str(SENTINEL) not in json.dumps(detail)  # no landmark ever
     with pytest.raises(WorkoutError, match="série não encontrada"):
         wt(actor="bia").workout_set_detail(set_id)
