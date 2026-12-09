@@ -245,6 +245,30 @@ def kitchen_lines(status: dict[str, Any]) -> list[str]:
     return lines
 
 
+def workout_lines(week: dict[str, Any]) -> list[str]:
+    """Workout side of the snapshot (from WorkoutTools.workout_week): plan and score only."""
+    people = week.get("people") or []
+    if not any(p.get("plan") for p in people):
+        return ["Treino: plano ainda não combinado."]
+    plans = "; ".join(f"{p['person']}: {p.get('plan') or 'sem plano'}" for p in people)
+    score = week.get("week_score") or {}
+    parts = []
+    for p in people:
+        if not p.get("plan"):
+            continue
+        line = f"{p['person']} {p['done']} de {p['planned']} treinos"
+        if p.get("streak_weeks"):
+            line += f" ({p['streak_weeks']} semana(s) seguida(s))"
+        parts.append(line)
+    bonus = score.get("bonus") or 0
+    extra = f" (inclui {bonus} de bônus por séries filmadas)" if bonus else ""
+    return [
+        f"Treino (plano semanal): {plans}.",
+        f"Treino na semana: placar {score.get('points')} de {score.get('max_so_far')} possíveis "
+        f"até hoje{extra}; {'; '.join(parts)}.",
+    ]
+
+
 def _recent_chats(conn: sqlite3.Connection, viewer: str) -> list[str]:
     try:
         rows = conn.execute(

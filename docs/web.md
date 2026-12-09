@@ -115,6 +115,10 @@ A aba **Cozinha** e as ferramentas `kitchen_status`, `set_diet_profile`, `set_ki
 - **Mercados:** a localização vem do navegador ("usar minha localização") e é guardada como uma área de ~1 km (geohash de 6 letras), nunca o ponto exato. Marque com ★ onde vocês compram.
 - **Avisos:** domingo à tarde (montar o cardápio), segunda de manhã (pesar), à noite (seguiram o plano?) e quando o delivery passa do combinado. Só depois que existe um perfil de dieta.
 
+## Treino (plano e placar)
+
+A aba **Treino** e as ferramentas `set_workout_plan`, `workout_plan`, `log_workout` e `workout_week` guardam o plano semanal de cada pessoa e o placar da casa. Para montar o plano, o chat usa `set_training_profile`, `training_profile`, `exercise_catalog`, `training_guidelines` e `check_workout_plan`: o modelo propõe, um validador em Python confere (catálogo, equipamento, dias, tempo, volume e frequência por grupo). Os pontos são calculados em código, não pelo modelo. Regras, semântica do placar e roteiro de teste: [treino.md](treino.md).
+
 ## Mexer na página
 
 O código da página fica em `web-ui/` (Vite + Preact). O build vai direto para `src/grana_mcp/web/static/` e é commitado, então quem instala o pacote não precisa de Node.

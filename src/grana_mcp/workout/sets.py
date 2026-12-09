@@ -1,0 +1,159 @@
+"""Filmed sets (Treino): what the analysis kept of each one. Visible only to the person who
+filmed it: every read and write here takes that person's id and never crosses it. No
+landmarks: only per-rep metrics and flags, which the calibration needs."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import statistics
+from datetime import date
+from typing import Any
+
+from grana_mcp.store.db import now_utc
+from grana_mcp.workout.store import WorkoutError
+
+LABELS = ("boa", "ruim", "roubei", "nao_sei")
+RECENT = 10  # sets shown on the page
+REF_SETS = 10  # labelled sets looked at for the person's own extension reference
+
+
+def save(
+    conn: sqlite3.Connection, pid: str, day: date, result: dict[str, Any], planned: bool
+) -> int:
+    cur = conn.execute(
+        "INSERT INTO workout_set (person_id, day, at, exercise, rules_version, side, fps, frames, "
+        "missing, extension_ref, planned) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            pid,
+            day.isoformat(),
+            now_utc(),
+            result["exercise"],
+            result["rules_version"],
+            result["side"],
+            result["fps"],
+            result["frames"],
+            result["missing"],
+            result["extension_ref"],
+            int(planned),
+        ),
+    )
+    set_id = int(cur.lastrowid or 0)
+    conn.executemany(
+        "INSERT INTO workout_rep (set_id, n, start_s, end_s, extension, flexion, extension_gap, "
+        "shoulder_swing, trunk_swing, flags) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+            (
+                set_id,
+                r["n"],
+                r["start"],
+                r["end"],
+                r["extension"],
+                r["flexion"],
+                r["extension_gap"],
+                r["shoulder_swing"],
+                r["trunk_swing"],
+                json.dumps(r["flags"]),
+            )
+            for r in result["reps"]
+        ],
+    )
+    conn.commit()
+    return set_id
+
+
+def extension_ref(conn: sqlite3.Connection, pid: str, exercise: str, min_sets: int) -> float | None:
+    """The person's own full extension: per set labelled "boa", the best rep extensions (90th
+    percentile); the median over the last sets. None until there are ``min_sets`` of them."""
+    rows = conn.execute(
+        "SELECT id FROM workout_set WHERE person_id = ? AND exercise = ? AND label = 'boa' "
+        "ORDER BY id DESC LIMIT ?",
+        (pid, exercise, REF_SETS),
+    ).fetchall()
+    per_set = []
+    for (set_id,) in rows:
+        ext = sorted(
+            float(e)
+            for (e,) in conn.execute(
+                "SELECT extension FROM workout_rep WHERE set_id = ? AND extension IS NOT NULL",
+                (set_id,),
+            )
+        )
+        if ext:
+            per_set.append(ext[min(len(ext) - 1, int(0.9 * len(ext)))])
+    return statistics.median(per_set) if len(per_set) >= min_sets else None
+
+
+def _own(conn: sqlite3.Connection, pid: str, set_id: int) -> None:
+    row = conn.execute(
+        "SELECT 1 FROM workout_set WHERE id = ? AND person_id = ?", (set_id, pid)
+    ).fetchone()
+    if row is None:  # someone else's set looks exactly like a missing one
+        raise WorkoutError("série não encontrada")
+
+
+def delete(conn: sqlite3.Connection, pid: str, set_id: int) -> None:
+    _own(conn, pid, set_id)
+    conn.execute("DELETE FROM workout_set WHERE id = ? AND person_id = ?", (set_id, pid))
+    conn.commit()
+
+
+def label(conn: sqlite3.Connection, pid: str, set_id: int, value: str | None) -> None:
+    if value is not None and value not in LABELS:
+        raise WorkoutError("label: boa, ruim, roubei ou nao_sei")
+    _own(conn, pid, set_id)
+    conn.execute(
+        "UPDATE workout_set SET label = ?, labeled_at = ? WHERE id = ? AND person_id = ?",
+        (value, now_utc() if value else None, set_id, pid),
+    )
+    conn.commit()
+
+
+def reps(conn: sqlite3.Connection, set_id: int) -> list[dict[str, Any]]:
+    cols = ("n", "start", "end", "extension", "flexion", "extension_gap", "shoulder_swing",
+            "trunk_swing")  # fmt: skip
+    out = []
+    for row in conn.execute(
+        "SELECT n, start_s, end_s, extension, flexion, extension_gap, shoulder_swing, "
+        "trunk_swing, flags FROM workout_rep WHERE set_id = ? ORDER BY n",
+        (set_id,),
+    ):
+        out.append({**dict(zip(cols, row[:-1], strict=True)), "flags": json.loads(row[-1])})
+    return out
+
+
+def mine(conn: sqlite3.Connection, pid: str) -> list[dict[str, Any]]:
+    """The person's latest sets, newest first, with their reps."""
+    rows = conn.execute(
+        "SELECT id, day, exercise, side, planned, label, rules_version, extension_ref "
+        "FROM workout_set "
+        "WHERE person_id = ? ORDER BY id DESC LIMIT ?",
+        (pid, RECENT),
+    ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "day": r[1],
+            "exercise": r[2],
+            "side": r[3],
+            "planned": bool(r[4]),
+            "label": r[5],
+            "rules_version": r[6],
+            "extension_ref": r[7],
+            "reps": reps(conn, int(r[0])),
+        }
+        for r in rows
+    ]
+
+
+def filmed(conn: sqlite3.Connection, since: date, until: date) -> dict[str, dict[str, list[bool]]]:
+    """person id -> day -> for each set filmed of a planned exercise (in order): no flags?"""
+    out: dict[str, dict[str, list[bool]]] = {}
+    for pid, day, flagged in conn.execute(
+        "SELECT s.person_id, s.day, "
+        "(SELECT COUNT(*) FROM workout_rep r WHERE r.set_id = s.id AND r.flags != '[]') "
+        "FROM workout_set s WHERE s.planned = 1 AND s.day BETWEEN ? AND ? ORDER BY s.id",
+        (since.isoformat(), until.isoformat()),
+    ):
+        out.setdefault(str(pid), {}).setdefault(str(day), []).append(flagged == 0)
+    return out

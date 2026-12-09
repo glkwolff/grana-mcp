@@ -1,0 +1,145 @@
+// Filming a set: the person picks or records a video, the pose detector runs on the phone,
+// and only 12 landmarks per frame go to the grana, which counts the reps and returns advice.
+// The video never leaves the phone; the landmarks stay in memory here only to draw the
+// skeleton over the video, and are dropped when this closes.
+import { useEffect, useRef, useState } from "preact/hooks";
+import { analyze, closeVideo, loadLandmarker, openVideo } from "./pose.js";
+
+const FPS = 15; // frames analysed per second (docs/treino-spike.md)
+const MAX_SECONDS = 62;
+// Lines between the 12 landmarks kept (pose.js KEEP): shoulders, arms, trunk, hips, legs.
+const BONES = [[0, 1], [0, 2], [2, 4], [1, 3], [3, 5], [0, 6], [1, 7], [6, 7], [6, 8], [8, 10], [7, 9], [9, 11]];
+const round = (v) => Math.round(v * 10000) / 10000;
+
+export const LABELS = [
+  ["boa", "boa"],
+  ["ruim", "ruim"],
+  ["roubei", "roubei de propósito"],
+  ["nao_sei", "não sei"],
+];
+
+export function LabelButtons({ set, onLabel, busy }) {
+  return (
+    <div class="label-row">
+      <span class="muted small">Como foi essa série?</span>
+      {LABELS.map(([key, text]) => (
+        <button key={key} class={set.label === key ? "chip on" : "chip"} disabled={busy}
+          onClick={() => onLabel(set.id, set.label === key ? null : key)}>{text}</button>
+      ))}
+    </div>
+  );
+}
+
+export function SetResult({ set, calibrating }) {
+  return (
+    <div class="set-result">
+      <p><strong>{set.reps.length} repetições</strong>
+        {set.flagged ? <span class="muted"> · {set.flagged} com alerta</span> : <span class="muted"> · nenhum alerta</span>}
+        {set.points != null && <span class="num"> · {set.points > 0 ? `+${set.points} pt (${set.points_why})` : `0 pt: ${set.points_why}`}</span>}
+      </p>
+      <ol class="reps small">
+        {set.reps.map((r) => (
+          <li key={r.n}>
+            <span class="muted">{r.start.toFixed(1).replace(".", ",")}–{r.end.toFixed(1).replace(".", ",")} s</span>
+            {r.flags.length ? r.flags.map((f) => <span key={f.key} class="flag"> {f.text}</span>) : <span> ✓</span>}
+          </li>
+        ))}
+      </ol>
+      {calibrating && <p class="muted small">Os alertas estão em calibração: são só para você e ainda não valem ponto.</p>}
+    </div>
+  );
+}
+
+export function FilmSet({ pose, exercise, name, post, onDone, onClose, calibrating }) {
+  const [step, setStep] = useState("intro"); // intro | working | done
+  const [progress, setProgress] = useState(0);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState(null);
+  const [src, setSrc] = useState(null);
+  const run = useRef(null); // {frames, width, height} kept only for the overlay
+  const videoEl = useRef(null);
+  const canvas = useRef(null);
+
+  useEffect(() => () => { if (src) URL.revokeObjectURL(src); run.current = null; }, [src]);
+
+  async function choose(file) {
+    if (!file) return;
+    setError(""); setStep("working"); setProgress(0);
+    let landmarker, video;
+    try {
+      video = await openVideo(file);
+      if (video.duration > MAX_SECONDS) throw new Error("Vídeo longo demais: filme só uma série (até 1 min).");
+      landmarker = await loadLandmarker(pose, { model: "lite", delegate: "CPU" });
+      const r = await analyze(landmarker, video, { fps: FPS, method: "seek", onProgress: setProgress });
+      const frames = r.frames.map((f) => (f.points ? f.points.map((p) => p.map(round)) : null));
+      run.current = { frames, width: r.width, height: r.height };
+      const data = await post("/api/workout/analyze", { exercise, fps: FPS, width: r.width, height: r.height, frames });
+      setResult(data.set);
+      setSrc(URL.createObjectURL(file));
+      setStep("done");
+      onDone(data.page);
+    } catch (e) {
+      setError(e.message || String(e));
+      setStep("intro");
+    } finally {
+      landmarker?.close();
+      closeVideo(video);
+    }
+  }
+
+  function draw() {
+    const v = videoEl.current, c = canvas.current, data = run.current;
+    if (!v || !c || !data) return;
+    c.width = v.clientWidth; c.height = v.clientHeight;
+    const g = c.getContext("2d");
+    g.clearRect(0, 0, c.width, c.height);
+    const f = data.frames[Math.min(data.frames.length - 1, Math.round(v.currentTime * FPS))];
+    if (!f) return;
+    g.strokeStyle = "#2fbf71"; g.lineWidth = 3;
+    for (const [a, b] of BONES) {
+      if (f[a][2] < 0.5 || f[b][2] < 0.5) continue;
+      g.beginPath();
+      g.moveTo(f[a][0] * c.width, f[a][1] * c.height);
+      g.lineTo(f[b][0] * c.width, f[b][1] * c.height);
+      g.stroke();
+    }
+  }
+
+  return (
+    <div class="film">
+      <header class="card-head"><h3>Filmar uma série · {name}</h3><button class="link" onClick={onClose}>fechar</button></header>
+      {error && <p class="error">{error}</p>}
+      {step === "intro" && (
+        <>
+          <ul class="small muted rules">
+            <li>Filme de lado, com o corpo inteiro no quadro e boa luz.</li>
+            <li>Celular parado (apoiado), uma série só, até 1 minuto.</li>
+            <li>O vídeo não sai do seu celular: a análise roda aqui. O grana recebe só a posição de 12 pontos do corpo e guarda só as medidas de cada repetição.</li>
+          </ul>
+          {pose?.available ? (
+            <label class="primary wide file-button">Escolher ou gravar o vídeo
+              <input type="file" accept="video/*" capture="environment" hidden onChange={(e) => choose(e.currentTarget.files[0])} />
+            </label>
+          ) : (
+            <p class="empty-hint">O detector de pose ainda não foi baixado no PC: rode <code>grana-mcp web modelo-treino</code> lá.</p>
+          )}
+        </>
+      )}
+      {step === "working" && (
+        <div>
+          <p>Analisando no celular… {Math.round(progress * 100)}%</p>
+          <div class="bar"><span style={{ width: `${Math.round(progress * 100)}%` }} /></div>
+        </div>
+      )}
+      {step === "done" && result && (
+        <>
+          <div class="film-video">
+            <video ref={videoEl} src={src} controls playsInline muted onTimeUpdate={draw} onSeeked={draw} onLoadedData={draw} />
+            <canvas ref={canvas} />
+          </div>
+          <SetResult set={result} calibrating={calibrating} />
+        </>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,144 @@
+# Treino: plano semanal e placar
+
+Estado: plano + placar (Fase 1) e o assistente montando o plano a partir de um perfil, com validador (Fase 2). A análise por vídeo está descrita mais abaixo.
+
+## O que existe
+
+- **Plano por pessoa:** um modelo semanal (segunda = 0 … domingo = 6) com os exercícios de cada dia, séries e faixa de reps. Dia sem exercício é descanso. É combinado no chat (`set_workout_plan`, que substitui o plano inteiro; lista vazia apaga) e aparece na aba Treino.
+- **Treino feito:** o botão "Fiz o treino de hoje" (só aparece em dia do plano, para quem está usando o app) ou `log_workout` no chat (hoje ou até 7 dias atrás; `done=false` desmarca). Um registro por pessoa e dia.
+- **Placar da semana da casa:** cooperativo, todos somam no mesmo total, de segunda até hoje.
+- **Nota de cada pessoa:** % dos pontos possíveis até hoje, sempre com o detalhamento. Não é nota técnica de execução.
+- **Sequência:** semanas seguidas cumprindo todos os dias do plano.
+- **Retrato da casa:** o modelo recebe o plano resumido e o placar da semana (`context.workout_lines`).
+
+## Pontos
+
+| O quê | Pontos |
+|---|---|
+| Dia do plano marcado como feito | 3 por pessoa |
+| Semana completa (todos os dias do plano feitos) | 5 por pessoa |
+| Treino em dia fora do plano | 0 |
+| Série filmada de um exercício do plano do dia (bônus) | 1, até 2 séries por pessoa por dia, com ou sem alerta |
+| Série filmada sem alerta (bônus) | 1, **desligado** (`CLEAN_POINTS = False`) até a calibração e o "ok" do Gabriel |
+
+Os valores ficam em `src/grana_mcp/workout/score.py` (`PTS_SESSION`, `PTS_FULL_WEEK`, `PTS_FILMED`, `FILMED_CAP`, `PTS_CLEAN`, `CLEAN_POINTS`). O bônus de filmagem soma no placar da casa (linha "séries filmadas (bônus)"), mas **fica fora do máximo e da nota** de cada pessoa: a barra do placar para em 100% e a tela mostra "+N de bônus".
+
+## Regras que não podem ser quebradas
+
+1. **Mais treino que o planejado não vale ponto.** Cumprir o plano conta; exagerar não.
+2. **A sequência é em semanas, não em dias.** Dia de descanso não quebra nada.
+3. **A nota é "% dos pontos possíveis"**, com o detalhamento visível.
+4. **Sem ranking.** A tela mostra as pessoas na ordem do cadastro e não as compara; a descrição da ferramenta pede o mesmo ao modelo.
+
+## Como o placar é calculado (escolhas desta implementação)
+
+- **Máximo até hoje:** dias do plano de segunda até hoje × 3. O bônus de semana completa só entra no máximo **quando o último dia planejado da semana chega**; antes disso ninguém conseguiria alcançá-lo, e a nota ficaria presa abaixo de 100.
+- **Hoje conta no máximo** desde cedo: se hoje é dia do plano e ainda não foi marcado, a nota fica mais baixa até marcar (igual ao placar da Cozinha).
+- **Dia fora do plano** pode ser marcado; fica guardado, vale 0 e não entra no máximo.
+- **Pessoa sem plano:** sem nota, com o texto "combine um plano no chat". Com plano cujo primeiro dia da semana ainda não chegou, também não há nota.
+- **Semana em andamento não quebra a sequência:** ela só conta quando já está completa; enquanto isso, vale a sequência até a semana passada.
+- **Plano alterado no meio da semana:** vale o plano **atual**, também para ler as semanas passadas. Consequência: mudar os dias do plano pode zerar pontos já feitos na semana e a sequência antiga. O histórico do plano não é guardado.
+- **Sequência** olha até 26 semanas para trás.
+- **Semana e "hoje"** usam o fuso de São Paulo.
+
+## O assistente monta o plano (Fase 2)
+
+O chat roda sem internet (`--tools ""`), então a evidência mora no repositório e chega ao modelo por ferramentas. O modelo propõe; o código confere.
+
+- **Perfil de treino** (`set_training_profile`, `training_profile`): objetivo (`hipertrofia`, `forca`, `saude`), dias disponíveis, minutos por sessão, equipamento, nível, exercícios preferidos e evitados, grupos prioritários e restrições (texto curto). Fica no SQLite, uma linha por pessoa. As restrições são dado de saúde: não entram no retrato da casa e só chegam ao modelo por `training_profile`.
+- **Catálogo** (`exercise_catalog`): 145 exercícios comuns de academia e de casa, curados do [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (domínio público). Os músculos e o nível vêm de lá; a chave, o nome em pt-BR, o equipamento e o "mechanic" que faltava estão em `scripts/catalog_curation.toml`. Para regenerar: `python3 -I scripts/build_catalog.py <exercises.json baixado>`. **A curadoria foi feita pelo Claude e precisa de revisão humana** (nomes e equipamento).
+- **Diretrizes** (`training_guidelines`): `workout/guidelines.md` (texto com as referências) e `workout/guidelines.toml` (os números que o validador usa, com a fonte em comentário; os chutes estão marcados).
+- **Validador** (`check_workout_plan`, e o próprio `set_workout_plan` quando a pessoa tem perfil):
+  - Erros, que impedem salvar: exercício fora do catálogo, equipamento que a pessoa não tem, dia fora dos disponíveis, tempo estimado acima do combinado + 10%.
+  - Avisos, que o modelo explica: grupo principal com menos de 4 séries/semana ou abaixo do alvo do objetivo (~10 para hipertrofia), grupo treinado só 1x/semana, exercício evitado, mais de 20 séries/semana num grupo para iniciante (chute).
+  - Séries por grupo: contagem fracionada (1 para músculo principal, 0,5 para secundário).
+  - Tempo estimado (suposição nossa): aquecimento de 5 min + Σ séries × (reps médias × 3,5 s + descanso do objetivo). Num superset, o descanso é um por rodada.
+- **Sem perfil**, o `set_workout_plan` continua aceitando nomes livres, como na Fase 1.
+- **Fora do escopo:** plano "terapêutico". Com dor ou lesão, o assistente exclui os exercícios e sugere um profissional.
+
+### Cenários conferidos (em `tests/test_workout_check.py`)
+
+| Cenário | Plano de exemplo | Resultado |
+|---|---|---|
+| Hipertrofia, iniciante, 3x/semana (seg/qua/sex), 60 min, academia completa | Corpo inteiro A/B/A: leg press, supino com halteres, puxada, terra romeno, desenvolvimento, rosca (ou goblet, supino inclinado na máquina, remada baixa, mesa flexora, elevação pélvica, tríceps corda), 2-3 séries de 8-12 | sem erros, ~42 min por dia; avisos de volume um pouco abaixo do alvo de ~10 (8,5 a 9,5 séries) em seis grupos, para o modelo explicar ou ajustar |
+| Saúde, 2x/semana (ter/sex), 30 min, só elásticos e peso corporal | Agachamento com elástico, flexão inclinada, remada baixa com elástico, ponte unilateral, flexão de joelho com elástico, desenvolvimento com elástico, 2 séries | sem erros, ~30 min por dia (dentro dos 30 min + 10%) |
+
+A conversa em si (perguntar o que falta, mostrar, esperar o "ok") depende do modelo e só pode ser testada no chat.
+
+## Detector de pose no celular (Fase 3)
+
+Para filmar uma série, o PC precisa baixar o detector uma vez (~21 MB com o modelo lite; ~30 MB com `--full`):
+
+```bash
+grana-mcp web modelo-treino
+```
+
+Os arquivos ficam em `<pasta de dados>/workout-model/` (fora do git e do pacote) e o app os serve ao celular em `/workout-model/...`. Sem eles, a aba avisa o que rodar. A tela escondida `#treino-teste` mede o desempenho no aparelho: veja [treino-spike.md](treino-spike.md).
+
+## Filmar uma série: análise da rosca (Fases 4 e 5)
+
+No card "Hoje", um exercício do plano com análise (por enquanto só a rosca com halteres, `rosca_halter`) mostra "🎥 filmar uma série".
+
+1. **No celular:** o detector de pose roda sobre o vídeo (lite, CPU, 15 quadros por segundo) e guarda 12 pontos do corpo por quadro (ombros, cotovelos, punhos, quadris, joelhos e tornozelos). O vídeo não é enviado.
+2. **`POST /api/workout/analyze`** recebe só `{exercise, fps, width, height, frames}`. O corpo tem limite de 1 MB, conferido antes de ler o JSON e de novo durante a leitura. A validação é estrita e todos os erros são 400 em pt-BR.
+3. **No servidor** (Python puro, sem LLM, `workout/analysis.py`), em ordem:
+   - escolhe o lado mais visível;
+   - recusa vídeo filmado de frente (ombros afastados demais em relação ao tronco);
+   - recusa vídeo em que o braço some em mais de 30% dos quadros;
+   - interpola falhas de até 0,3 s e suaviza;
+   - conta as repetições pelo ângulo do cotovelo, que precisa variar ≥ 30° e durar ≥ 0,4 s;
+   - mede três coisas: a extensão no fim, o quanto o braço sai do lado do tronco e o quanto o tronco balança.
+4. **Alertas** (`workout/exercises.toml`, `rules_version = 1`). **Todos os limites são chute inicial, não calibrado:**
+
+| Alerta | Quando |
+|---|---|
+| `extensao_incompleta` | extensão 15° abaixo da referência (160° padrão; vira a referência da própria pessoa depois de 3 séries rotuladas "boa") |
+| `ombro_ajudando` | o braço se afasta do tronco mais de 25° durante a repetição |
+| `tronco_balancando` | a inclinação do tronco varia mais de 10° durante a repetição |
+
+5. **O que fica guardado:** a série (dia, lado, quadros, % faltando, referência usada, se era do plano, rótulo) e, por repetição, as medidas e os alertas (`workout_set`, `workout_rep`, migration 0023).
+   - Os pontos do corpo são descartados depois da análise; não existe coluna para eles e os logs têm só contagens e ids.
+   - Um teste procura um valor-sentinela em todas as tabelas, no arquivo do banco e nos logs.
+6. **Quem vê:** só a própria pessoa ("Minhas séries filmadas", "só você vê").
+   - Ninguém da casa vê, apaga ou rotula a série de outra pessoa; a resposta é igual à de uma série que não existe.
+   - Alertas e medidas não entram no retrato da casa nem nas ferramentas MCP; o retrato só ganha o total de bônus no placar.
+7. **Pontos:** a série ganha o bônus quando a rosca está no plano **daquele dia**. Isso é guardado no momento da filmagem.
+   - Filmar uma série do plano também marca o dia como treinado (origem `video`), sem trocar uma marcação que já existia.
+   - Apagar a série não desmarca o dia: use "desfazer".
+8. **Rótulos (Fase 5):** em cada série, "Como foi essa série?": boa / ruim / roubei de propósito / não sei. Toque de novo para limpar. Os rótulos alimentam a calibração (`scripts/workout_eval.py`) e a referência de extensão da pessoa.
+
+Testes: `tests/workout_synth.py` gera uma rosca sintética e as variantes. A correta não dispara alerta; cada uma destas dispara exatamente o seu: (a) pouca extensão, (b) ombro, (c) tronco. Também são cobertos o (d) vídeo em pé, quadros faltando, 30 fps, repetições rápidas, vídeo de frente e braço invisível.
+
+## Calibração dos alertas (Fase 6)
+
+Os limites dos alertas são chutes até haver séries reais rotuladas. Para medir:
+
+```bash
+uv run python scripts/workout_eval.py
+uv run python scripts/workout_eval.py --set ombro_ajudando=30 --set tronco_balancando=12
+```
+
+O script lê o banco só para leitura e reaplica as regras sobre as medidas guardadas das séries rotuladas. "ruim" e "roubei" deveriam ter alerta, "boa" não, e "não sei" fica de fora. Para cada alerta ele mostra precisão, recall e falso alarme, e imprime só contagens. Com menos de 20 séries rotuladas, ele avisa que a amostra é pequena.
+
+**Ainda não feito:**
+- Nenhum limite mudou, porque não há rótulos reais. Mudar um limite é decisão de uma pessoa: em `workout/exercises.toml`, subindo `rules_version`.
+- `CLEAN_POINTS` continua `False` até a calibração e o "ok" do Gabriel. O código do ponto por série sem alerta já está testado com a flag ligada.
+- O dataset público com vídeos de exercícios (Mendeley Data) não respondeu do ambiente de desenvolvimento e não foi usado. Fica como próximo passo opcional.
+
+Roteiro sugerido: filmar ~20 séries de rosca, metade certa e metade roubando de propósito de um jeito por vez, e rotular todas.
+
+1. Rodar o script.
+2. Ajustar um limite por vez com `--set` até o falso alarme em séries boas ficar baixo.
+3. Só então propor o novo limite no `exercises.toml`.
+
+## Roteiro de teste manual (ainda não feito em aparelho real)
+
+1. No chat: "quero combinar meu plano de treino". Conferir que o assistente pergunta o que falta do perfil (objetivo, dias, tempo, equipamento, nível), propõe usando exercícios do catálogo, mostra o tempo estimado e o porquê de cada escolha citando a diretriz, e só salva depois do "ok". Repetir dizendo "tenho dor no joelho": ele deve excluir os exercícios e sugerir um profissional, sem montar plano "terapêutico".
+2. Aba Treino num dia do plano: aparece o treino de hoje e o botão "Fiz o treino de hoje". Tocar: vira "Treino de hoje feito ✓", o placar sobe 3 pontos e o dia fica marcado.
+3. "desfazer": volta ao estado anterior.
+4. Num dia de descanso: sem botão, com o aviso de que descanso não tira ponto.
+5. No chat: "treinei ontem" num dia fora do plano. A resposta deve dizer que ficou anotado e não soma pontos.
+6. Com a outra pessoa da casa: ela vê o plano, os dias feitos, a nota e a sequência de todos, mas o botão só marca o treino dela.
+7. Conferir no celular (PWA instalado) que as cinco abas cabem na barra de baixo.
+8. Com a rosca no plano de hoje: "🎥 filmar uma série", gravar de lado ~8 repetições corretas. Esperar 8 repetições sem alerta, "+1 pt" e o esqueleto acompanhando o corpo no vídeo. Repetir roubando de propósito (cotovelo para a frente, balançar o tronco, descer pela metade) e rotular "roubei de propósito"; rotular as corretas como "boa".
+9. Filmar de frente: deve pedir para filmar de lado. Terceira série no mesmo dia: "0 pt, já contaram 2".

@@ -1,0 +1,30 @@
+# Video analysis per exercise: which metrics become flags, at which thresholds.
+# Every number here is a first guess (chute inicial, não calibrado): they change only after
+# scripts/workout_eval.py has run on labelled sets. Bump rules_version when anything changes,
+# so old sets keep saying which rules judged them.
+
+[rosca_halter]
+name = "Rosca com halteres"
+rules_version = 1
+min_travel = 30           # degrees of elbow travel for a movement to count as a rep  # chute inicial, não calibrado
+min_rep_seconds = 0.4     # shorter swings are noise  # chute inicial, não calibrado
+extension_ref = 160       # elbow angle of a full extension, filmed from the side  # chute inicial, não calibrado
+extension_ref_min_sets = 3  # sets labelled "boa" before the person's own reference replaces it
+
+[[rosca_halter.rules]]
+key = "extensao_incompleta"
+metric = "extension_gap"  # reference extension - this rep's extension, degrees
+above = 15                # chute inicial, não calibrado
+text = "Desceu pouco: estique o braço até embaixo antes de subir de novo."
+
+[[rosca_halter.rules]]
+key = "ombro_ajudando"
+metric = "shoulder_swing"  # how far the upper arm moved forward from the trunk, degrees
+above = 25                 # chute inicial, não calibrado
+text = "O ombro ajudou: mantenha o cotovelo colado ao lado do corpo."
+
+[[rosca_halter.rules]]
+key = "tronco_balancando"
+metric = "trunk_swing"  # range of the trunk's tilt during the rep, degrees
+above = 10              # chute inicial, não calibrado
+text = "O tronco balançou: fique firme e use menos peso se precisar."

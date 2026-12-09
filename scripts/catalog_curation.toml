@@ -1,0 +1,758 @@
+# Curadoria do catálogo de exercícios do Treino (Fase 2).
+#
+# Origem: free-exercise-db (https://github.com/yuhonas/free-exercise-db), domínio público
+# (Unlicense). Cada tabela é o "id" de lá; aqui ficam a nossa chave, o nome em pt-BR, o
+# equipamento (nas nossas chaves) e o "mechanic" quando a origem não tem ou erra.
+# Os músculos e o nível vêm da origem.
+#
+# equipment: lista de chaves exigidas juntas, ou lista de alternativas
+# ([["kettlebell"], ["halteres"]] = kettlebell OU halter). "peso_corporal" = nada.
+# Chaves: halteres, barra, banco, polia, maquinas, kettlebell, elasticos, barra_fixa,
+# paralelas, peso_corporal.
+#
+# Revisão humana pendente: nomes em pt-BR e equipamento foram escritos por mim (Claude) e
+# devem ser conferidos pelo Gabriel.
+
+# --- peito ---
+["Barbell_Bench_Press_-_Medium_Grip"]
+key = "supino_reto_barra"
+name = "Supino reto com barra"
+equipment = ["barra", "banco"]
+
+["Dumbbell_Bench_Press"]
+key = "supino_reto_halteres"
+name = "Supino reto com halteres"
+equipment = ["halteres", "banco"]
+
+["Barbell_Incline_Bench_Press_-_Medium_Grip"]
+key = "supino_inclinado_barra"
+name = "Supino inclinado com barra"
+equipment = ["barra", "banco"]
+
+["Incline_Dumbbell_Press"]
+key = "supino_inclinado_halteres"
+name = "Supino inclinado com halteres"
+equipment = ["halteres", "banco"]
+
+["Decline_Barbell_Bench_Press"]
+key = "supino_declinado_barra"
+name = "Supino declinado com barra"
+equipment = ["barra", "banco"]
+
+["Dumbbell_Flyes"]
+key = "crucifixo_halteres"
+name = "Crucifixo com halteres"
+equipment = ["halteres", "banco"]
+
+["Incline_Dumbbell_Flyes"]
+key = "crucifixo_inclinado_halteres"
+name = "Crucifixo inclinado com halteres"
+equipment = ["halteres", "banco"]
+mechanic = "isolation"
+
+["Cable_Crossover"]
+key = "crossover_polia"
+name = "Crossover na polia"
+equipment = ["polia"]
+
+["Low_Cable_Crossover"]
+key = "crossover_baixo_polia"
+name = "Crossover de baixo para cima na polia"
+equipment = ["polia"]
+
+["Butterfly"]
+key = "voador_maquina"
+name = "Voador (peck deck)"
+equipment = ["maquinas"]
+
+["Machine_Bench_Press"]
+key = "supino_maquina"
+name = "Supino na máquina"
+equipment = ["maquinas"]
+
+["Leverage_Incline_Chest_Press"]
+key = "supino_inclinado_maquina"
+name = "Supino inclinado na máquina"
+equipment = ["maquinas"]
+
+["Smith_Machine_Bench_Press"]
+key = "supino_smith"
+name = "Supino no Smith"
+equipment = ["maquinas", "banco"]
+
+["Pushups"]
+key = "flexao"
+name = "Flexão de braço"
+equipment = ["peso_corporal"]
+
+["Incline_Push-Up"]
+key = "flexao_inclinada"
+name = "Flexão inclinada (mãos apoiadas no alto)"
+equipment = ["peso_corporal"]
+
+["Push-Ups_With_Feet_Elevated"]
+key = "flexao_pes_elevados"
+name = "Flexão com pés elevados"
+equipment = ["peso_corporal"]
+
+["Push-Ups_-_Close_Triceps_Position"]
+key = "flexao_fechada"
+name = "Flexão fechada"
+equipment = ["peso_corporal"]
+
+["Dips_-_Chest_Version"]
+key = "paralelas_peito"
+name = "Mergulho nas paralelas (peito)"
+equipment = ["paralelas"]
+
+["Bench_Press_-_With_Bands"]
+key = "supino_elastico"
+name = "Supino com elástico"
+equipment = ["elasticos"]
+
+["Cross_Over_-_With_Bands"]
+key = "crucifixo_elastico"
+name = "Crucifixo com elástico"
+equipment = ["elasticos"]
+mechanic = "isolation"
+
+# --- costas ---
+["Pullups"]
+key = "barra_fixa_pronada"
+name = "Barra fixa pegada pronada"
+equipment = ["barra_fixa"]
+
+["Chin-Up"]
+key = "barra_fixa_supinada"
+name = "Barra fixa pegada supinada"
+equipment = ["barra_fixa"]
+
+["Band_Assisted_Pull-Up"]
+key = "barra_fixa_assistida_elastico"
+name = "Barra fixa assistida com elástico"
+equipment = ["barra_fixa", "elasticos"]
+
+["Wide-Grip_Lat_Pulldown"]
+key = "puxada_frente"
+name = "Puxada frente aberta"
+equipment = ["polia"]
+
+["Close-Grip_Front_Lat_Pulldown"]
+key = "puxada_fechada"
+name = "Puxada frente fechada"
+equipment = ["polia"]
+
+["Underhand_Cable_Pulldowns"]
+key = "puxada_supinada"
+name = "Puxada supinada"
+equipment = ["polia"]
+
+["Straight-Arm_Pulldown"]
+key = "pulldown_bracos_estendidos"
+name = "Pulldown com braços estendidos"
+equipment = ["polia"]
+
+["Seated_Cable_Rows"]
+key = "remada_baixa_polia"
+name = "Remada baixa (na polia ou com elástico preso no pé)"
+equipment = [["polia"], ["elasticos"]]
+
+["Bent_Over_Barbell_Row"]
+key = "remada_curvada_barra"
+name = "Remada curvada com barra"
+equipment = ["barra"]
+
+["Bent_Over_Two-Dumbbell_Row"]
+key = "remada_curvada_halteres"
+name = "Remada curvada com halteres"
+equipment = ["halteres"]
+
+["One-Arm_Dumbbell_Row"]
+key = "remada_unilateral_halter"
+name = "Remada unilateral com halter (serrote)"
+equipment = ["halteres", "banco"]
+
+["T-Bar_Row_with_Handle"]
+key = "remada_cavalinho"
+name = "Remada cavalinho"
+equipment = ["barra"]
+
+["Leverage_Iso_Row"]
+key = "remada_maquina"
+name = "Remada na máquina"
+equipment = ["maquinas"]
+
+["Inverted_Row"]
+key = "remada_invertida"
+name = "Remada invertida"
+equipment = ["barra_fixa"]
+
+["Dumbbell_Incline_Row"]
+key = "remada_inclinada_halteres"
+name = "Remada no banco inclinado com halteres"
+equipment = ["halteres", "banco"]
+
+["One-Arm_Kettlebell_Row"]
+key = "remada_unilateral_kettlebell"
+name = "Remada unilateral com kettlebell"
+equipment = ["kettlebell"]
+
+["Straight-Arm_Dumbbell_Pullover"]
+key = "pullover_halter"
+name = "Pullover com halter"
+equipment = ["halteres", "banco"]
+
+["Face_Pull"]
+key = "face_pull"
+name = "Face pull na polia"
+equipment = ["polia"]
+
+["Band_Pull_Apart"]
+key = "abertura_elastico"
+name = "Abertura de braços com elástico"
+equipment = ["elasticos"]
+
+# --- lombar e posteriores ---
+["Barbell_Deadlift"]
+key = "levantamento_terra"
+name = "Levantamento terra"
+equipment = ["barra"]
+
+["Romanian_Deadlift"]
+key = "terra_romeno_barra"
+name = "Terra romeno com barra"
+equipment = ["barra"]
+
+["Stiff-Legged_Dumbbell_Deadlift"]
+key = "stiff_halteres"
+name = "Stiff com halteres"
+equipment = ["halteres"]
+
+["Stiff-Legged_Barbell_Deadlift"]
+key = "stiff_barra"
+name = "Stiff com barra"
+equipment = ["barra"]
+
+["Sumo_Deadlift"]
+key = "terra_sumo"
+name = "Levantamento terra sumô"
+equipment = ["barra"]
+
+["Kettlebell_One-Legged_Deadlift"]
+key = "terra_unilateral_kettlebell"
+name = "Terra unilateral com kettlebell"
+equipment = ["kettlebell"]
+
+["Good_Morning"]
+key = "bom_dia_barra"
+name = "Bom-dia com barra"
+equipment = ["barra"]
+
+["Band_Good_Morning"]
+key = "bom_dia_elastico"
+name = "Bom-dia com elástico"
+equipment = ["elasticos"]
+
+["Hyperextensions_Back_Extensions"]
+key = "extensao_lombar_banco"
+name = "Extensão lombar no banco romano"
+equipment = ["maquinas"]
+
+["Superman"]
+key = "superman"
+name = "Superman (extensão lombar no chão)"
+equipment = ["peso_corporal"]
+mechanic = "isolation"
+
+["Lying_Leg_Curls"]
+key = "mesa_flexora"
+name = "Mesa flexora"
+equipment = ["maquinas"]
+
+["Seated_Leg_Curl"]
+key = "cadeira_flexora"
+name = "Cadeira flexora"
+equipment = ["maquinas"]
+
+["Standing_Leg_Curl"]
+key = "flexora_em_pe"
+name = "Flexora em pé"
+equipment = ["maquinas"]
+
+["Seated_Band_Hamstring_Curl"]
+key = "flexora_elastico"
+name = "Flexão de joelho com elástico"
+equipment = ["elasticos"]
+
+["Natural_Glute_Ham_Raise"]
+key = "flexao_nordica"
+name = "Flexão nórdica"
+equipment = ["peso_corporal"]
+
+["One-Arm_Kettlebell_Swings"]
+key = "swing_kettlebell"
+name = "Swing com kettlebell"
+equipment = ["kettlebell"]
+
+# --- glúteos e quadril ---
+["Barbell_Hip_Thrust"]
+key = "elevacao_pelvica_barra"
+name = "Elevação pélvica com barra"
+equipment = ["barra", "banco"]
+
+["Barbell_Glute_Bridge"]
+key = "ponte_gluteo_barra"
+name = "Ponte de glúteo com barra"
+equipment = ["barra"]
+
+["Single_Leg_Glute_Bridge"]
+key = "ponte_gluteo_unilateral"
+name = "Ponte de glúteo unilateral"
+equipment = ["peso_corporal"]
+
+["Glute_Kickback"]
+key = "coice_gluteo"
+name = "Coice de glúteo (quatro apoios)"
+equipment = ["peso_corporal"]
+mechanic = "isolation"
+
+["One-Legged_Cable_Kickback"]
+key = "coice_gluteo_polia"
+name = "Coice de glúteo na polia"
+equipment = ["polia"]
+
+["Hip_Extension_with_Bands"]
+key = "extensao_quadril_elastico"
+name = "Extensão de quadril com elástico"
+equipment = ["elasticos"]
+mechanic = "isolation"
+
+["Thigh_Abductor"]
+key = "cadeira_abdutora"
+name = "Cadeira abdutora"
+equipment = ["maquinas"]
+
+["Thigh_Adductor"]
+key = "cadeira_adutora"
+name = "Cadeira adutora"
+equipment = ["maquinas"]
+
+["Band_Hip_Adductions"]
+key = "aducao_elastico"
+name = "Adução de quadril com elástico"
+equipment = ["elasticos"]
+
+# --- quadríceps ---
+["Barbell_Squat"]
+key = "agachamento_livre_barra"
+name = "Agachamento livre com barra"
+equipment = ["barra"]
+
+["Front_Barbell_Squat"]
+key = "agachamento_frontal"
+name = "Agachamento frontal com barra"
+equipment = ["barra"]
+
+["Goblet_Squat"]
+key = "agachamento_goblet"
+name = "Agachamento goblet"
+equipment = [["kettlebell"], ["halteres"]]
+
+["Bodyweight_Squat"]
+key = "agachamento_livre"
+name = "Agachamento livre (peso corporal)"
+equipment = ["peso_corporal"]
+
+["Dumbbell_Squat"]
+key = "agachamento_halteres"
+name = "Agachamento com halteres"
+equipment = ["halteres"]
+
+["Squats_-_With_Bands"]
+key = "agachamento_elastico"
+name = "Agachamento com elástico"
+equipment = ["elasticos"]
+
+["Smith_Machine_Squat"]
+key = "agachamento_smith"
+name = "Agachamento no Smith"
+equipment = ["maquinas"]
+
+["Hack_Squat"]
+key = "agachamento_hack"
+name = "Agachamento hack"
+equipment = ["maquinas"]
+
+["Leg_Press"]
+key = "leg_press"
+name = "Leg press"
+equipment = ["maquinas"]
+
+["Leg_Extensions"]
+key = "cadeira_extensora"
+name = "Cadeira extensora"
+equipment = ["maquinas"]
+
+["Dumbbell_Lunges"]
+key = "afundo_halteres"
+name = "Afundo com halteres"
+equipment = ["halteres"]
+
+["Bodyweight_Walking_Lunge"]
+key = "passada"
+name = "Passada (peso corporal)"
+equipment = ["peso_corporal"]
+
+["Barbell_Lunge"]
+key = "afundo_barra"
+name = "Afundo com barra"
+equipment = ["barra"]
+
+["Dumbbell_Rear_Lunge"]
+key = "afundo_reverso_halteres"
+name = "Afundo reverso com halteres"
+equipment = ["halteres"]
+
+["Split_Squat_with_Dumbbells"]
+key = "agachamento_dividido_halteres"
+name = "Agachamento dividido com halteres"
+equipment = ["halteres"]
+
+["Step-up_with_Knee_Raise"]
+key = "subida_no_banco"
+name = "Subida no banco (step-up)"
+equipment = ["banco"]
+
+["Plie_Dumbbell_Squat"]
+key = "agachamento_sumo_halter"
+name = "Agachamento sumô com halter"
+equipment = ["halteres"]
+
+# --- panturrilhas ---
+["Standing_Calf_Raises"]
+key = "panturrilha_em_pe_maquina"
+name = "Panturrilha em pé na máquina"
+equipment = ["maquinas"]
+
+["Seated_Calf_Raise"]
+key = "panturrilha_sentado_maquina"
+name = "Panturrilha sentado na máquina"
+equipment = ["maquinas"]
+
+["Standing_Dumbbell_Calf_Raise"]
+key = "panturrilha_em_pe_halter"
+name = "Panturrilha em pé com halter"
+equipment = ["halteres"]
+
+["Calf_Press_On_The_Leg_Press_Machine"]
+key = "panturrilha_leg_press"
+name = "Panturrilha no leg press"
+equipment = ["maquinas"]
+
+["Calf_Raises_-_With_Bands"]
+key = "panturrilha_elastico"
+name = "Panturrilha com elástico"
+equipment = ["elasticos"]
+
+# --- ombros ---
+["Dumbbell_Shoulder_Press"]
+key = "desenvolvimento_halteres"
+name = "Desenvolvimento com halteres"
+equipment = ["halteres"]
+
+["Standing_Military_Press"]
+key = "desenvolvimento_militar_barra"
+name = "Desenvolvimento militar em pé com barra"
+equipment = ["barra"]
+
+["Seated_Barbell_Military_Press"]
+key = "desenvolvimento_sentado_barra"
+name = "Desenvolvimento sentado com barra"
+equipment = ["barra", "banco"]
+
+["Machine_Shoulder_Military_Press"]
+key = "desenvolvimento_maquina"
+name = "Desenvolvimento na máquina"
+equipment = ["maquinas"]
+
+["Arnold_Dumbbell_Press"]
+key = "desenvolvimento_arnold"
+name = "Desenvolvimento Arnold"
+equipment = ["halteres"]
+
+["Shoulder_Press_-_With_Bands"]
+key = "desenvolvimento_elastico"
+name = "Desenvolvimento com elástico"
+equipment = ["elasticos"]
+
+["Two-Arm_Kettlebell_Military_Press"]
+key = "desenvolvimento_kettlebell"
+name = "Desenvolvimento com kettlebells"
+equipment = ["kettlebell"]
+
+["Side_Lateral_Raise"]
+key = "elevacao_lateral_halteres"
+name = "Elevação lateral com halteres"
+equipment = ["halteres"]
+
+["Cable_Seated_Lateral_Raise"]
+key = "elevacao_lateral_polia"
+name = "Elevação lateral na polia"
+equipment = ["polia"]
+
+["Lateral_Raise_-_With_Bands"]
+key = "elevacao_lateral_elastico"
+name = "Elevação lateral com elástico"
+equipment = ["elasticos"]
+
+["Front_Dumbbell_Raise"]
+key = "elevacao_frontal_halteres"
+name = "Elevação frontal com halteres"
+equipment = ["halteres"]
+
+["Reverse_Flyes"]
+key = "crucifixo_inverso_halteres"
+name = "Crucifixo inverso com halteres"
+equipment = ["halteres"]
+
+["Reverse_Machine_Flyes"]
+key = "crucifixo_inverso_maquina"
+name = "Crucifixo inverso na máquina"
+equipment = ["maquinas"]
+
+["Cable_Rear_Delt_Fly"]
+key = "crucifixo_inverso_polia"
+name = "Crucifixo inverso na polia"
+equipment = ["polia"]
+
+["Back_Flyes_-_With_Bands"]
+key = "crucifixo_inverso_elastico"
+name = "Crucifixo inverso com elástico"
+equipment = ["elasticos"]
+mechanic = "isolation"
+
+["Upright_Barbell_Row"]
+key = "remada_alta_barra"
+name = "Remada alta com barra"
+equipment = ["barra"]
+
+["Handstand_Push-Ups"]
+key = "flexao_parada_de_maos"
+name = "Flexão em parada de mãos"
+equipment = ["peso_corporal"]
+
+["Barbell_Shrug"]
+key = "encolhimento_barra"
+name = "Encolhimento com barra"
+equipment = ["barra"]
+
+["Dumbbell_Shrug"]
+key = "encolhimento_halteres"
+name = "Encolhimento com halteres"
+equipment = ["halteres"]
+
+# --- bíceps ---
+["Barbell_Curl"]
+key = "rosca_direta_barra"
+name = "Rosca direta com barra"
+equipment = ["barra"]
+
+["EZ-Bar_Curl"]
+key = "rosca_barra_w"
+name = "Rosca com barra W"
+equipment = ["barra"]
+
+["Dumbbell_Bicep_Curl"]
+key = "rosca_halter"
+name = "Rosca com halteres"
+equipment = ["halteres"]
+analysis = "rosca_halter"
+
+["Dumbbell_Alternate_Bicep_Curl"]
+key = "rosca_alternada"
+name = "Rosca alternada com halteres"
+equipment = ["halteres"]
+
+["Hammer_Curls"]
+key = "rosca_martelo"
+name = "Rosca martelo"
+equipment = ["halteres"]
+
+["Incline_Dumbbell_Curl"]
+key = "rosca_inclinada"
+name = "Rosca no banco inclinado"
+equipment = ["halteres", "banco"]
+
+["Concentration_Curls"]
+key = "rosca_concentrada"
+name = "Rosca concentrada"
+equipment = ["halteres", "banco"]
+
+["Preacher_Curl"]
+key = "rosca_scott_barra"
+name = "Rosca Scott com barra"
+equipment = ["barra", "banco"]
+
+["Machine_Preacher_Curls"]
+key = "rosca_scott_maquina"
+name = "Rosca Scott na máquina"
+equipment = ["maquinas"]
+
+["Standing_Biceps_Cable_Curl"]
+key = "rosca_polia"
+name = "Rosca na polia"
+equipment = ["polia"]
+
+["Cable_Hammer_Curls_-_Rope_Attachment"]
+key = "rosca_martelo_corda"
+name = "Rosca martelo na polia com corda"
+equipment = ["polia"]
+
+["Zottman_Curl"]
+key = "rosca_zottman"
+name = "Rosca Zottman"
+equipment = ["halteres"]
+
+# --- tríceps ---
+["Triceps_Pushdown"]
+key = "triceps_polia_barra"
+name = "Tríceps na polia com barra"
+equipment = ["polia"]
+
+["Triceps_Pushdown_-_Rope_Attachment"]
+key = "triceps_corda"
+name = "Tríceps na polia com corda"
+equipment = ["polia"]
+
+["Triceps_Overhead_Extension_with_Rope"]
+key = "triceps_frances_corda"
+name = "Tríceps francês na polia com corda"
+equipment = ["polia"]
+
+["EZ-Bar_Skullcrusher"]
+key = "triceps_testa"
+name = "Tríceps testa com barra"
+equipment = ["barra", "banco"]
+
+["Lying_Dumbbell_Tricep_Extension"]
+key = "triceps_testa_halteres"
+name = "Tríceps testa com halteres"
+equipment = ["halteres", "banco"]
+
+["Standing_Dumbbell_Triceps_Extension"]
+key = "triceps_frances_halter"
+name = "Tríceps francês com halter"
+equipment = ["halteres"]
+
+["Tricep_Dumbbell_Kickback"]
+key = "triceps_coice"
+name = "Tríceps coice com halter"
+equipment = ["halteres"]
+
+["Close-Grip_Barbell_Bench_Press"]
+key = "supino_fechado"
+name = "Supino fechado"
+equipment = ["barra", "banco"]
+
+["Bench_Dips"]
+key = "mergulho_no_banco"
+name = "Mergulho no banco"
+equipment = ["banco"]
+
+["Dips_-_Triceps_Version"]
+key = "paralelas_triceps"
+name = "Mergulho nas paralelas (tríceps)"
+equipment = ["paralelas"]
+
+["Machine_Triceps_Extension"]
+key = "triceps_maquina"
+name = "Tríceps na máquina"
+equipment = ["maquinas"]
+
+["Band_Skull_Crusher"]
+key = "triceps_testa_elastico"
+name = "Tríceps testa com elástico"
+equipment = ["elasticos"]
+
+# --- abdômen ---
+["Plank"]
+key = "prancha"
+name = "Prancha"
+equipment = ["peso_corporal"]
+
+["Side_Bridge"]
+key = "prancha_lateral"
+name = "Prancha lateral"
+equipment = ["peso_corporal"]
+mechanic = "isolation"
+
+["Crunches"]
+key = "abdominal_crunch"
+name = "Abdominal crunch"
+equipment = ["peso_corporal"]
+
+["Reverse_Crunch"]
+key = "abdominal_reverso"
+name = "Abdominal reverso"
+equipment = ["peso_corporal"]
+
+["Sit-Up"]
+key = "abdominal_completo"
+name = "Abdominal completo (sit-up)"
+equipment = ["peso_corporal"]
+
+["Hanging_Leg_Raise"]
+key = "elevacao_pernas_suspenso"
+name = "Elevação de pernas suspenso na barra"
+equipment = ["barra_fixa"]
+
+["Flat_Bench_Lying_Leg_Raise"]
+key = "elevacao_pernas_banco"
+name = "Elevação de pernas deitado no banco"
+equipment = ["banco"]
+
+["Russian_Twist"]
+key = "giro_russo"
+name = "Giro russo"
+equipment = ["peso_corporal"]
+
+["Cable_Crunch"]
+key = "abdominal_polia"
+name = "Abdominal ajoelhado na polia"
+equipment = ["polia"]
+
+["Ab_Crunch_Machine"]
+key = "abdominal_maquina"
+name = "Abdominal na máquina"
+equipment = ["maquinas"]
+
+["Dead_Bug"]
+key = "dead_bug"
+name = "Dead bug"
+equipment = ["peso_corporal"]
+
+["Pallof_Press"]
+key = "pallof_polia"
+name = "Pallof press na polia"
+equipment = ["polia"]
+
+["Mountain_Climbers"]
+key = "escalador"
+name = "Escalador (mountain climber)"
+equipment = ["peso_corporal"]
+
+["Ab_Roller"]
+key = "roda_abdominal"
+name = "Roda abdominal"
+equipment = ["peso_corporal"]
+
+# --- corpo inteiro ---
+["Kettlebell_Thruster"]
+key = "thruster_kettlebell"
+name = "Thruster com kettlebell"
+equipment = ["kettlebell"]
+
+["Kettlebell_Turkish_Get-Up_Squat_style"]
+key = "levantamento_turco"
+name = "Levantamento turco com kettlebell"
+equipment = ["kettlebell"]

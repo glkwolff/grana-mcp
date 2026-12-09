@@ -1,0 +1,232 @@
+from __future__ import annotations
+
+import json
+import logging
+import sqlite3
+from collections.abc import Iterator
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+from starlette.testclient import TestClient
+
+from grana_mcp import config
+from grana_mcp.sync import today_sp
+from grana_mcp.web import auth
+from grana_mcp.web import claude_runner as cr
+from grana_mcp.web.app import create_app
+from grana_mcp.workout import score
+from grana_mcp.workout.store import WorkoutError
+from tests.workout_helpers import seed_people, wt
+from tests.workout_synth import Curl, payload
+
+SENTINEL = 0.31415  # put on a knee, which the analysis never reads: must never be stored
+
+
+def curl_day(weekday: int, *extra: str) -> dict[str, Any]:
+    return {
+        "weekday": weekday,
+        "name": "Braço",
+        "exercises": [
+            {"key": "rosca_halter", "sets": 3, "reps_min": 8, "reps_max": 12},
+            *({"exercise": e, "sets": 3} for e in extra),
+        ],
+    }
+
+
+@pytest.fixture
+def conn() -> Iterator[sqlite3.Connection]:
+    c = seed_people()
+    yield c
+    c.close()
+
+
+@pytest.fixture
+def client(conn: sqlite3.Connection, tmp_path: Path) -> TestClient:
+    return TestClient(create_app(cr.RunnerConfig(claude_bin="/bin/false", workdir=tmp_path)))
+
+
+def headers(user: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {auth.add_user(user)}"}
+
+
+def body(c: Curl | None = None) -> dict[str, Any]:
+    data = payload(c or Curl())
+    frames = data["frames"]
+    assert isinstance(frames, list)
+    frames[3][8][0] = SENTINEL
+    return data
+
+
+def test_filming_a_planned_set(
+    conn: sqlite3.Connection, client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    now: date = today_sp()  # the routes use the real clock
+    wt(now).set_workout_plan("ana", [curl_day(i) for i in range(7)])
+    h = headers("ana")
+    assert client.post("/api/workout/analyze", json=body()).status_code == 401
+
+    with caplog.at_level(logging.DEBUG):
+        r = client.post("/api/workout/analyze", json=body(Curl(shoulder_forward=40)), headers=h)
+    assert r.status_code == 200, r.text
+    got = r.json()
+    s = got["set"]
+    assert s["name"] == "Rosca com halteres" and len(s["reps"]) == 8 and s["flagged"] == 8
+    assert s["points"] == score.PTS_FILMED  # flags never take the filming point away
+    assert s["reps"][0]["flags"][0]["key"] == "ombro_ajudando"
+    assert "cotovelo" in s["reps"][0]["flags"][0]["text"]
+    row = conn.execute("SELECT source FROM workout_session WHERE person_id = 'ana'").fetchone()
+    assert row[0] == "video"  # filming a planned exercise marks the day as trained
+
+    page = got["page"]
+    ana = page["people"][0]
+    assert page["my_sets"][0]["id"] == s["id"] and page["clean_points"] is False
+    assert ana["bonus"] == 1 and page["week_score"]["bonus"] == 1
+    lines = {b["what"]: b for b in page["week_score"]["breakdown"]}
+    assert lines["séries filmadas (bônus)"]["points"] == 1
+    assert "séries sem alerta (bônus)" not in lines  # CLEAN_POINTS is off
+    # The bonus is outside the maximum and the grade.
+    assert ana["max_so_far"] == page["week_score"]["max_so_far"]
+    assert ana["points"] == score.PTS_SESSION  # the day filmed, without the bonus
+    assert ana["grade"] == round(100 * ana["points"] / ana["max_so_far"])
+    assert page["week_score"]["points"] == ana["points"] + 1
+
+    # Two filmed sets count per day; the third is kept but scores nothing.
+    client.post("/api/workout/analyze", json=body(), headers=h)
+    third = client.post("/api/workout/analyze", json=body(), headers=h).json()
+    assert third["set"]["points"] == 0 and "já contaram 2" in third["set"]["points_why"]
+    assert third["page"]["week_score"]["bonus"] == 2
+
+    # Nothing of the landmarks is stored or logged.
+    for (table,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
+        for line in conn.execute(f"SELECT * FROM {table}"):  # noqa: S608 - names from sqlite
+            assert "0.3141" not in json.dumps(line, default=str)
+    assert "0.3141" not in config.db_path().read_bytes().decode("latin-1")
+    assert not any("0.3141" in rec.getMessage() for rec in caplog.records)
+    cols = {
+        r[1]
+        for t in ("workout_set", "workout_rep")
+        for r in conn.execute(f"PRAGMA table_info({t})")
+    }
+    assert not cols & {"landmarks", "points", "frames_json", "x", "y"}
+
+
+def test_a_set_outside_the_plan_scores_nothing(
+    conn: sqlite3.Connection, client: TestClient
+) -> None:
+    now: date = today_sp()
+    other = [d for d in range(7) if d != now.weekday()]
+    wt(now).set_workout_plan("ana", [curl_day(i) for i in other])
+    got = client.post("/api/workout/analyze", json=body(), headers=headers("ana")).json()
+    assert got["set"]["points"] == 0 and got["set"]["planned"] is False
+    assert "não está no plano" in got["set"]["points_why"]
+    assert conn.execute("SELECT COUNT(*) FROM workout_session").fetchone()[0] == 0
+    assert got["page"]["week_score"]["bonus"] == 0
+
+
+def test_bad_requests(client: TestClient) -> None:
+    h = headers("ana")
+    big = b'{"frames": [' + b"0," * 600_000 + b"0]}"
+    r = client.post(
+        "/api/workout/analyze", content=big, headers={**h, "Content-Type": "application/json"}
+    )
+    assert r.status_code == 413 and "uma série" in r.json()["error"]
+
+    def chunks() -> Iterator[bytes]:  # no Content-Length: the limit holds while streaming
+        for _ in range(20):
+            yield b" " * 100_000
+
+    r = client.post("/api/workout/analyze", content=chunks(), headers=h)
+    assert r.status_code == 413
+    r = client.post("/api/workout/analyze", content=b"{nope", headers=h)
+    assert r.status_code == 400 and r.json()["error"] == "corpo inválido"
+    r = client.post("/api/workout/analyze", json={**body(), "fps": 99}, headers=h)
+    assert r.status_code == 400 and "fps" in r.json()["error"]
+    r = client.post("/api/workout/analyze", json=body(Curl(view="front")), headers=h)
+    assert r.status_code == 400 and "Filme de lado" in r.json()["error"]
+    # A web user who isn't a person of the house can't film.
+    r = client.post("/api/workout/analyze", json=body(), headers=headers("visita"))
+    assert r.status_code == 400 and "não encontrada" in r.json()["error"]
+
+
+def test_sets_are_private_to_their_person(conn: sqlite3.Connection, client: TestClient) -> None:
+    ana, bia = headers("ana"), headers("bia")
+    set_id = client.post("/api/workout/analyze", json=body(), headers=ana).json()["set"]["id"]
+    assert client.get("/api/workout", headers=bia).json()["my_sets"] == []
+    assert [s["id"] for s in client.get("/api/workout", headers=ana).json()["my_sets"]] == [set_id]
+    for action, extra in (("delete", {}), ("label", {"label": "boa"})):
+        r = client.post(f"/api/workout/set/{action}", json={"id": set_id, **extra}, headers=bia)
+        assert r.status_code == 400 and r.json()["error"] == "série não encontrada"
+    r = client.post("/api/workout/set/label", json={"id": 999, "label": "boa"}, headers=ana)
+    assert r.json()["error"] == "série não encontrada"
+    assert conn.execute("SELECT label FROM workout_set").fetchone()[0] is None
+
+    # The snapshot and the MCP output never carry flags or metrics.
+    week = json.dumps(wt(today_sp()).workout_week(), ensure_ascii=False)
+    for word in ("ombro", "tronco", "extens", "flag", "rosca"):
+        assert word not in week
+
+    r = client.post("/api/workout/set/delete", json={"id": set_id}, headers=ana)
+    assert r.status_code == 200 and r.json()["my_sets"] == []
+    assert conn.execute("SELECT COUNT(*) FROM workout_rep").fetchone()[0] == 0  # cascade
+
+
+def test_labels(conn: sqlite3.Connection, client: TestClient) -> None:
+    h = headers("ana")
+    set_id = client.post("/api/workout/analyze", json=body(), headers=h).json()["set"]["id"]
+    page = client.post(
+        "/api/workout/set/label", json={"id": set_id, "label": "roubei"}, headers=h
+    ).json()
+    assert page["my_sets"][0]["label"] == "roubei"
+    row = conn.execute("SELECT label, labeled_at FROM workout_set").fetchone()
+    assert row[0] == "roubei" and row[1]
+    page = client.post(
+        "/api/workout/set/label", json={"id": set_id, "label": None}, headers=h
+    ).json()
+    assert page["my_sets"][0]["label"] is None
+    for bad in (
+        {"id": set_id, "label": "ótima"},
+        {"id": set_id, "label": 3},
+        {"id": "1"},
+        {"id": True},
+        [1],
+    ):
+        r = client.post("/api/workout/set/label", json=bad, headers=h)
+        assert r.status_code == 400 and r.json()["error"]
+    assert client.post("/api/workout/set/apagar", json={"id": set_id}, headers=h).status_code == 404
+    r = client.post("/api/workout/set/label", content=b"x" * 5000, headers=h)
+    assert r.status_code == 413
+
+
+def test_good_sets_become_the_persons_reference(conn: sqlite3.Connection) -> None:
+    w = wt(actor="ana")
+    short = payload(Curl(extension=132))
+    first = w.analyze_set(short)
+    assert first["extension_ref"] == 160 and first["flagged"] == first["reps"].__len__()
+    for _ in range(2):
+        w.label_set(w.analyze_set(short)["id"], "boa")
+    w.label_set(first["id"], "boa")
+    again = w.analyze_set(short)  # three sets labelled "boa": her own extension is the reference
+    assert again["extension_ref"] < 140 and again["flagged"] == 0
+
+
+def test_clean_points_once_switched_on(
+    conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(score, "CLEAN_POINTS", True)
+    w = wt(actor="ana")
+    today = w.today()
+    w.set_workout_plan("ana", [curl_day(today.weekday())])
+    assert w.analyze_set(payload(Curl()))["points"] == score.PTS_FILMED + score.PTS_CLEAN
+    assert w.analyze_set(payload(Curl(trunk_lean=18)))["points"] == score.PTS_FILMED
+    lines = {b["what"]: b["points"] for b in w.page()["week_score"]["breakdown"]}
+    assert lines["séries filmadas (bônus)"] == 2 and lines["séries sem alerta (bônus)"] == 1
+    assert score.filmed_bonus({"d": [True, True, True]}) == {"filmed": 2, "clean": 2, "points": 4}
+
+
+def test_only_the_person_using_the_app_films(conn: sqlite3.Connection) -> None:
+    with pytest.raises(WorkoutError, match="só quem"):
+        wt(actor=None).analyze_set(payload(Curl()))
+    last_week = wt(actor="ana", today=date(2026, 11, 18) + timedelta(days=7))
+    assert last_week.page()["my_sets"] == []

@@ -24,7 +24,7 @@ from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response, StreamingResponse
+from starlette.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from starlette.routing import BaseRoute, Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -46,6 +46,8 @@ from grana_mcp.web.claude_runner import (
     run_turn,
 )
 from grana_mcp.web.limits import AuthGuard, ChatLimits
+from grana_mcp.workout import model as pose_model
+from grana_mcp.workout.service import WorkoutTools
 
 log = logging.getLogger(__name__)
 MAX_MESSAGE = 2000
@@ -58,10 +60,14 @@ SECURITY_HEADERS = {
     "Content-Security-Policy": (
         # Menor Preço: the phone looks prices up itself (see web-ui/src/phonePrices.js).
         # blob: photos are opened from a local blob URL to be shrunk (or QR-read) on the phone;
-        # wasm-unsafe-eval: the QR reader (ZXing) is WebAssembly served by this app.
+        # wasm-unsafe-eval: the QR reader (ZXing) and the pose detector (MediaPipe) are
+        # WebAssembly served by this app.
+        # media-src blob: Treino opens the filmed set from a local blob URL to analyse it on the
+        # phone; the video itself is never uploaded. No worker-src: detection runs on the page.
         "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; "
         "connect-src 'self' https://menorpreco.notaparana.pr.gov.br; "
-        "img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+        "img-src 'self' data: blob:; media-src 'self' blob:; "
+        "frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
     ),
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
@@ -496,6 +502,110 @@ def create_app(
             return JSONResponse({"error": str(exc)}, status_code=400, headers=SECURITY_HEADERS)
         return JSONResponse(data, headers=SECURITY_HEADERS)
 
+    async def workout_view(request: Request) -> Response:
+        """GET: the Treino tab. POST /api/workout/done: today's workout, for who is using it."""
+        try:
+            user = await _user(request, state)
+        except Denied as d:
+            return d.response
+        w = WorkoutTools(config.db_path(), today_sp, lambda: user)
+        try:
+            if request.method == "POST":
+                body = await request.json()
+                if not isinstance(body, dict):
+                    raise ValueError("corpo inválido")
+                if request.path_params.get("action") != "done":
+                    return JSONResponse(
+                        {"error": "ação desconhecida"}, status_code=404, headers=SECURITY_HEADERS
+                    )
+                if not isinstance(body.get("done"), bool):
+                    raise ValueError("done: true ou false")
+                await asyncio.to_thread(w.log_workout, body["done"], None, None, "botao")
+            data = await asyncio.to_thread(w.page)
+        except (ValueError, TypeError) as exc:  # KitchenError and WorkoutError are ValueErrors
+            return JSONResponse({"error": str(exc)}, status_code=400, headers=SECURITY_HEADERS)
+        return JSONResponse(data, headers=SECURITY_HEADERS)
+
+    async def workout_analyze(request: Request) -> Response:
+        """POST /api/workout/analyze: pose landmarks of a set filmed and analysed on the phone.
+        The video never comes here. The landmarks are checked, turned into per-rep metrics
+        and dropped: never stored, never logged (logs carry counts and ids only)."""
+        try:
+            user = await _user(request, state)
+        except Denied as d:
+            return d.response
+        try:
+            body = json.loads(await _read_limited(request, MAX_ANALYZE_BODY))
+        except BodyTooLarge:
+            return JSONResponse(
+                {"error": "vídeo longo demais para analisar: filme só uma série (até 1 min)"},
+                status_code=413,
+                headers=SECURITY_HEADERS,
+            )
+        except ValueError:  # bad JSON or encoding; the message would echo the data
+            return JSONResponse(
+                {"error": "corpo inválido"}, status_code=400, headers=SECURITY_HEADERS
+            )
+        w = WorkoutTools(config.db_path(), today_sp, lambda: user)
+        try:
+            result = await asyncio.to_thread(w.analyze_set, body)
+            page = await asyncio.to_thread(w.page)
+        except (ValueError, TypeError) as exc:  # AnalysisError and WorkoutError: pt-BR, no data
+            return JSONResponse({"error": str(exc)}, status_code=400, headers=SECURITY_HEADERS)
+        log.info("workout set %s analysed: %d reps", result["id"], len(result["reps"]))
+        return JSONResponse({"set": result, "page": page}, headers=SECURITY_HEADERS)
+
+    async def workout_set(request: Request) -> Response:
+        """POST /api/workout/set/delete {id} and /api/workout/set/label {id, label}: only the
+        person's own sets (someone else's answers exactly like a missing one)."""
+        try:
+            user = await _user(request, state)
+        except Denied as d:
+            return d.response
+        action = request.path_params.get("action")
+        if action not in ("delete", "label"):
+            return JSONResponse(
+                {"error": "ação desconhecida"}, status_code=404, headers=SECURITY_HEADERS
+            )
+        w = WorkoutTools(config.db_path(), today_sp, lambda: user)
+        try:
+            body = json.loads(await _read_limited(request, MAX_SMALL_BODY))
+            if not isinstance(body, dict):
+                raise ValueError("corpo inválido")
+            set_id = body.get("id")
+            if not isinstance(set_id, int) or isinstance(set_id, bool) or set_id < 1:
+                raise ValueError("id: número da série")
+            if action == "delete":
+                await asyncio.to_thread(w.delete_set, set_id)
+            else:
+                value = body.get("label")
+                if value is not None and not isinstance(value, str):
+                    raise ValueError("label: boa, ruim, roubei, nao_sei ou null")
+                await asyncio.to_thread(w.label_set, set_id, value)
+            data = await asyncio.to_thread(w.page)
+        except BodyTooLarge:
+            return JSONResponse(
+                {"error": "corpo grande demais"}, status_code=413, headers=SECURITY_HEADERS
+            )
+        except (ValueError, TypeError) as exc:
+            msg = str(exc) if not isinstance(exc, json.JSONDecodeError) else "corpo inválido"
+            return JSONResponse({"error": msg}, status_code=400, headers=SECURITY_HEADERS)
+        return JSONResponse(data, headers=SECURITY_HEADERS)
+
+    async def workout_model(request: Request) -> Response:
+        """The pose model and its WASM runtime, downloaded by `grana-mcp web modelo-treino`.
+        Public files from Google/npm (no personal data), served without login so the browser
+        can fetch them the way the MediaPipe loader does; only names on a fixed list."""
+        found = pose_model.path(str(request.path_params.get("name", "")))
+        if found is None:
+            return JSONResponse(
+                {"error": "detector de pose não baixado: rode grana-mcp web modelo-treino no PC"},
+                status_code=404,
+                headers=SECURITY_HEADERS,
+            )
+        kind = {".js": "text/javascript", ".wasm": "application/wasm"}.get(found.suffix)
+        return FileResponse(found, media_type=kind or "application/octet-stream")
+
     async def new_chat(request: Request) -> Response:
         try:
             user = await _user(request, state)
@@ -708,6 +818,11 @@ def create_app(
         Route("/api/kitchen/receipt", read_receipt, methods=["POST"]),
         Route("/api/water", water_view, methods=["GET", "POST"]),
         Route("/api/kitchen/{action}", kitchen_view, methods=["POST"]),
+        Route("/api/workout", workout_view),
+        Route("/api/workout/analyze", workout_analyze, methods=["POST"]),
+        Route("/api/workout/set/{action}", workout_set, methods=["POST"]),
+        Route("/api/workout/{action}", workout_view, methods=["POST"]),
+        Route("/workout-model/{name}", workout_model),
         Route("/api/memory/{action}", memory_view, methods=["POST"]),
         Route("/api/push/subscribe", push_change, methods=["POST"]),
         Route("/api/push/unsubscribe", push_change, methods=["POST"]),
@@ -734,7 +849,7 @@ class SecurityHeaders(BaseHTTPMiddleware):
         response = await call_next(request)
         for key, value in SECURITY_HEADERS.items():
             response.headers.setdefault(key, value)
-        if request.url.path.startswith("/assets/"):
+        if request.url.path.startswith(("/assets/", "/workout-model/")):
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         return response
 
@@ -762,6 +877,25 @@ def _record_usage(user: str, event: dict[str, Any], tools: int, kind: str = "cha
 
 
 MAX_PRICE_BODY = 1024 * 1024  # one item: up to 80 products
+MAX_ANALYZE_BODY = 1024 * 1024  # 1800 frames x 12 landmarks, 4 decimals: ~600 kB
+MAX_SMALL_BODY = 4 * 1024
+
+
+class BodyTooLarge(Exception):
+    pass
+
+
+async def _read_limited(request: Request, limit: int) -> bytes:
+    """The request body, refusing it as soon as it passes ``limit`` bytes: checked against
+    Content-Length first and again while streaming (a chunked body has no length)."""
+    if int(request.headers.get("content-length") or 0) > limit:
+        raise BodyTooLarge
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > limit:
+            raise BodyTooLarge
+    return bytes(data)
 
 
 def meal_now() -> str:
