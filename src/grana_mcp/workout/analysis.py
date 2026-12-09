@@ -9,6 +9,7 @@ ankles, each as (left, right) of the person.
 
 from __future__ import annotations
 
+import itertools
 import math
 import statistics
 from typing import Any, TypeGuard
@@ -18,6 +19,7 @@ from grana_mcp.workout.reps import find_reps
 
 LANDMARKS = 12
 SHOULDER, ELBOW, WRIST, HIP = (0, 1), (2, 3), (4, 5), (6, 7)  # (left, right)
+KNEE, ANKLE = (8, 9), (10, 11)
 SIDES = ("esquerdo", "direito")
 VISIBLE = 0.5  # landmarks below this visibility are treated as missing
 MAX_GAP_S = 0.3  # gaps up to this long are interpolated
@@ -152,6 +154,101 @@ def phases(values: list[float], start: int, bottom: int, end: int, fps: float) -
     }
 
 
+# --- Ruler (C1): centimetres and metres per second, informative only ---
+#
+# Segment lengths as a fraction of body height H, from Drillis & Contini (1966) as reproduced
+# in D. A. Winter, "Biomechanics and Motor Control of Human Movement", 4th ed., Wiley, 2009,
+# Figure 4.1, p. 83: upper arm 0.186 H and forearm 0.146 H (drawn directly); thigh 0.245 H
+# (hip at 0.530 H minus knee at 0.285 H) and leg 0.246 H (knee at 0.285 H minus ankle at
+# 0.039 H). Winter calls them "a good approximation in the absence of better data". The
+# detector's hip point is not exactly the greater trochanter, so the scale is approximate too.
+SEGMENTS = (  # (from, to, fraction of H), each on the analysed side
+    (SHOULDER, ELBOW, 0.186),
+    (ELBOW, WRIST, 0.146),
+    (HIP, KNEE, 0.245),
+    (KNEE, ANKLE, 0.246),
+)
+# Per-rep and per-set keys of the ruler. Informative only: never a rule metric, a flag, a
+# point nor a "reps in reserve" estimate (guidelines.md: speed is not an alert).
+RULER = ("wrist_travel_cm", "peak_velocity_ms")
+
+
+def _ruler_scale(
+    frames: list[Frame],
+    side: int,
+    w: int,
+    h: int,
+    person_cm: float | None,
+    camera: float | None,
+    side_max: float,
+) -> float | None:
+    """Pixels per centimetre for the analysed side, or None when it can't be trusted: no
+    height, camera not clearly from the side, or the legs (knee and ankle) cut off or hidden
+    in more than MAX_MISSING of the frames. Median over frames of the four segments summed in
+    pixels / their anthropometric length in cm."""
+    if not person_cm or camera is None or camera >= side_max:
+        return None
+    points = {j[side] for seg in SEGMENTS for j in seg[:2]}
+    total_cm = sum(f for _, _, f in SEGMENTS) * person_cm
+    scales = []
+    for f in frames:
+        if f is None or not _visible(f, tuple(points)):
+            continue
+        px = sum(math.dist(_px(f, a[side], w, h), _px(f, b[side], w, h)) for a, b, _ in SEGMENTS)
+        scales.append(px / total_cm)
+    if len(scales) < (1 - MAX_MISSING) * len(frames):
+        return None
+    return statistics.median(scales)
+
+
+def _wrist_track(
+    frames: list[Frame], side: int, w: int, h: int, gap: int, window: int
+) -> tuple[smooth.Signal, smooth.Signal]:
+    """The wrist position in pixels, gap-filled and smoothed like the angles."""
+    xs: smooth.Signal = []
+    ys: smooth.Signal = []
+    for f in frames:
+        if f is not None and _visible(f, (WRIST[side],)):
+            x, y = _px(f, WRIST[side], w, h)
+            xs.append(x)
+            ys.append(y)
+        else:
+            xs.append(None)
+            ys.append(None)
+    xs, ys = (smooth.moving_average(smooth.fill_gaps(s, gap), window) for s in (xs, ys))
+    return xs, ys
+
+
+def ruler(
+    xs: smooth.Signal, ys: smooth.Signal, start: int, top: int, fps: float, px_per_cm: float | None
+) -> dict[str, float | None]:
+    """One rep's lift (from ``start``, arm straight, to ``top``, most flexed): how far the
+    wrist went, in cm (straight line), and its peak speed on the way up, in m/s."""
+    empty: dict[str, float | None] = dict.fromkeys(RULER)
+    if not px_per_cm or top <= start:
+        return empty
+    pts: list[tuple[float, float]] = []
+    for x, y in zip(xs[start : top + 1], ys[start : top + 1], strict=True):
+        if x is None or y is None:
+            return empty
+        pts.append((x, y))
+    speeds = [math.dist(a, b) * fps for a, b in itertools.pairwise(pts)]  # px/s
+    return {
+        "wrist_travel_cm": round(math.dist(pts[0], pts[-1]) / px_per_cm, 1),
+        "peak_velocity_ms": round(max(speeds) / px_per_cm / 100, 2),
+    }
+
+
+def velocity_loss(reps: list[dict[str, Any]]) -> float | None:
+    """Per set: how much slower the last rep's peak lift speed was than the best one, in % of
+    the best. None with fewer than 2 reps measured. Informative only."""
+    v = [r.get("peak_velocity_ms") for r in reps]
+    measured = [float(x) for x in v if x is not None]
+    if len(measured) < 2 or v[-1] is None or max(measured) <= 0:
+        return None
+    return round(100 * (max(measured) - float(v[-1])) / max(measured), 1)
+
+
 def analyze(
     exercise: str,
     frames: list[Frame],
@@ -159,14 +256,18 @@ def analyze(
     width: int,
     height: int,
     extension_ref: float | None = None,
+    person_cm: float | None = None,
 ) -> dict[str, Any]:
     """Reps with their metrics and flags. Raises AnalysisError with a pt-BR hint when the video
-    doesn't allow an analysis. ``extension_ref``: the person's own full extension, when known."""
+    doesn't allow an analysis. ``extension_ref``: the person's own full extension, when known.
+    ``person_cm``: the person's height, for the ruler (cm and m/s); without it the ruler is
+    null."""
     ex = rules.get(exercise)
     if ex is None:
         raise AnalysisError("exercício sem análise de vídeo")
     side = _side(frames)
-    problem = camera_problem(ex, camera_ratio(frames, width, height))
+    camera = camera_ratio(frames, width, height)
+    problem = camera_problem(ex, camera)
     if problem:
         raise AnalysisError(problem)
     elbow, arm, trunk = _signals(frames, side, width, height)
@@ -181,6 +282,10 @@ def analyze(
     elbow, arm, trunk = (
         smooth.moving_average(smooth.fill_gaps(s, gap), window) for s in (elbow, arm, trunk)
     )
+    scale = _ruler_scale(
+        frames, side, width, height, person_cm, camera, float(ex["camera"]["side_max"])
+    )
+    wrist_x, wrist_y = _wrist_track(frames, side, width, height, gap, window)
     min_frames = math.ceil(ex["min_rep_seconds"] * fps)
     found = []
     for a, b in smooth.segments(elbow):
@@ -221,6 +326,7 @@ def analyze(
                 **{k: None if v is None else round(v, 1) for k, v in metrics.items()},
                 "flags": rules.flags(metrics, ex["rules"]),
                 **phase,
+                **ruler(wrist_x, wrist_y, start, bottom, fps, scale),
             }
         )
     return {
@@ -232,6 +338,7 @@ def analyze(
         "missing": round(missing, 3),
         "extension_ref": round(ref, 1),
         "reps": reps,
+        "velocity_loss_pct": velocity_loss(reps),
         "series": series(elbow, fps),
     }
 

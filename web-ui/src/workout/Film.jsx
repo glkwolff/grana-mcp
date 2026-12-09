@@ -47,9 +47,13 @@ export function SetResult({ set, calibrating }) {
             {r.ascent_s != null && (
               <span class="muted phases"> · subida {sec(r.ascent_s)} · topo {sec(r.top_s)} · descida {sec(r.descent_s)}</span>
             )}
+            {r.wrist_travel_cm != null && (
+              <span class="muted ruler"> · punho subiu {num(r.wrist_travel_cm)} cm · pico {num(r.peak_velocity_ms, 2)} m/s</span>
+            )}
           </li>
         ))}
       </ol>
+      <RulerNote set={set} />
       {set.next_session?.length > 0 && (
         <div class="small">
           <strong>Na próxima série:</strong>
@@ -58,6 +62,20 @@ export function SetResult({ set, calibrating }) {
       )}
       {calibrating && <p class="muted small">Os alertas estão em calibração: são só para você e ainda não valem ponto.</p>}
     </div>
+  );
+}
+
+// C1: centimetres and m/s from the person's height. Informative only: never an alert or a point.
+function RulerNote({ set }) {
+  const measured = set.reps.some((r) => r.wrist_travel_cm != null);
+  if (!measured) {
+    return <p class="muted small">Para ver centímetros e velocidade: cadastre sua altura e filme de lado, com o corpo inteiro (até os pés) no quadro.</p>;
+  }
+  return (
+    <p class="muted small">
+      {set.velocity_loss_pct != null && <>A última repetição subiu {num(set.velocity_loss_pct)}% mais devagar que a mais rápida. </>}
+      Medidas aproximadas, pela sua altura: só para acompanhar, não viram alerta nem ponto.
+    </p>
   );
 }
 
@@ -98,6 +116,13 @@ export function explainText(set) {
   const up = avg(set.reps.filter((r) => r.ascent_s != null).map((r) => r.ascent_s));
   const down = avg(set.reps.filter((r) => r.descent_s != null).map((r) => r.descent_s));
   if (up != null && down != null) lines.push(`Média: subida ${num(up, 1)} s, descida ${num(down, 1)} s.`);
+  const cm = avg(set.reps.filter((r) => r.wrist_travel_cm != null).map((r) => r.wrist_travel_cm));
+  const ms = set.reps.filter((r) => r.peak_velocity_ms != null).map((r) => r.peak_velocity_ms);
+  if (cm != null && ms.length) {
+    let ruler = `Régua (aproximada, pela altura): o punho subiu ${num(cm)} cm em média, pico de ${num(Math.max(...ms), 2)} m/s`;
+    if (set.velocity_loss_pct != null) ruler += `; a última repetição foi ${num(set.velocity_loss_pct)}% mais lenta que a mais rápida`;
+    lines.push(`${ruler}.`);
+  }
   return lines.join("\n");
 }
 

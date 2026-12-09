@@ -271,6 +271,7 @@ class WorkoutTools:
             **item,
             "name": ex.get("name", item["exercise"]),
             "flagged": sum(1 for r in item["reps"] if r["flags"]),
+            "velocity_loss_pct": analysis.velocity_loss(item["reps"]),
             "reps": [
                 {
                     **r,
@@ -291,7 +292,11 @@ class WorkoutTools:
             pid = self._me(conn)
             ex = rules.get(exercise) or {}
             ref = sets.extension_ref(conn, pid, exercise, int(ex["extension_ref_min_sets"]))
-            result = analysis.analyze(exercise, frames, fps, width, height, ref)
+            row = conn.execute(
+                "SELECT height_cm FROM diet_people WHERE person_id = ?", (pid,)
+            ).fetchone()
+            person_cm = float(row[0]) if row and row[0] else None
+            result = analysis.analyze(exercise, frames, fps, width, height, ref, person_cm)
             del frames
             day = next(
                 (d for d in plan.plans(conn).get(pid, []) if d["weekday"] == today.weekday()),
@@ -374,7 +379,18 @@ class WorkoutTools:
                     "segundos; fases: base (braço esticado), subida, topo, descida"
                 ),
                 "ascent_deg, descent_deg": "graus subidos e descidos",
+                "wrist_travel_cm": (
+                    "centímetros que o punho subiu (em linha reta, do braço esticado ao topo); "
+                    "aproximado, pela altura da pessoa; vazio sem altura, sem as pernas no "
+                    "quadro ou sem a câmera de lado"
+                ),
+                "peak_velocity_ms": "velocidade máxima do punho na subida, em metros por segundo",
+                "velocity_loss_pct": (
+                    "quanto a última repetição subiu mais devagar que a mais rápida, em % "
+                    "(só informação, não é alerta)"
+                ),
             },
+            "velocity_loss_pct": analysis.velocity_loss(item["reps"]),
             "reps": [
                 {**r, "flags": [rules.text(item["exercise"], k) for k in r["flags"]]}
                 for r in item["reps"]

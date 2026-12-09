@@ -230,3 +230,80 @@ def test_phases_of_a_filmed_set() -> None:
     # Phases are never a rule metric: they can't raise a flag.
     metrics = {rule["metric"] for ex in rules.exercises().values() for rule in ex["rules"]}
     assert not metrics & {"base_s", "ascent_s", "top_s", "descent_s", "ascent_deg", "descent_deg"}
+
+
+# --- Ruler (C1): cm and m/s from the person's height, informative only ---
+
+TALL = 175.0  # cm
+
+
+def ruler_run(c: Curl, person_cm: float | None = TALL) -> dict[str, Any]:
+    return analysis.analyze("rosca_halter", frames(c), c.fps, c.width, c.height, None, person_cm)
+
+
+def test_the_ruler_recovers_a_known_scale() -> None:
+    # A clean side view of someone 175 cm tall drawn at 3 px/cm: the forearm (0.146 H) turns
+    # 120° about the elbow at a cosine pace, 2 s per rep.
+    c = Curl(body_cm=TALL, px_per_cm=3.0, shoulder_forward=0, trunk_lean=0, noise=0.0005)
+    out = ruler_run(c)
+    fore_cm = 0.146 * TALL
+    travel = 2 * fore_cm * math.sin(math.radians(120) / 2)  # chord, ~44 cm
+    peak = fore_cm / 100 * math.radians(120) * math.pi / c.period  # m/s, ~0.84
+    assert len(out["reps"]) == 8
+    for r in out["reps"]:
+        assert r["wrist_travel_cm"] == pytest.approx(travel, rel=0.08)
+        assert r["peak_velocity_ms"] == pytest.approx(peak, rel=0.1)
+    assert out["velocity_loss_pct"] is not None and out["velocity_loss_pct"] < 10
+    # Same body drawn at another zoom: same centimetres.
+    zoomed = ruler_run(Curl(body_cm=TALL, px_per_cm=2.0, shoulder_forward=0, trunk_lean=0,
+                            noise=0.0005))  # fmt: skip
+    assert zoomed["reps"][3]["wrist_travel_cm"] == pytest.approx(
+        out["reps"][3]["wrist_travel_cm"], rel=0.05
+    )
+
+
+def test_a_wrong_height_scales_the_ruler() -> None:
+    c = Curl(body_cm=TALL, shoulder_forward=0, trunk_lean=0)
+    right = ruler_run(c)["reps"][2]["wrist_travel_cm"]
+    double = ruler_run(c, 2 * TALL)["reps"][2]["wrist_travel_cm"]
+    assert double == pytest.approx(right * 2, rel=0.02)
+
+
+@pytest.mark.parametrize(
+    ("curl", "person_cm"),
+    [
+        (Curl(body_cm=TALL), None),  # no height
+        (Curl(body_cm=TALL, legs_visibility=0.2), TALL),  # legs cut off
+    ],
+)
+def test_no_ruler_without_height_or_whole_body(curl: Curl, person_cm: float | None) -> None:
+    out = ruler_run(curl, person_cm)
+    assert out["reps"], "the analysis itself still works"
+    assert all(r["wrist_travel_cm"] is None and r["peak_velocity_ms"] is None for r in out["reps"])
+    assert out["velocity_loss_pct"] is None
+
+
+def test_no_ruler_unless_filmed_from_the_side() -> None:
+    # Only the side view keeps the segments at full length; at or above side_max (diagonal,
+    # front, back: what a front-view exercise accepts) there is no scale. The rosca itself
+    # refuses those videos before the ruler, so the check is called directly.
+    f = frames(Curl(body_cm=TALL))
+    assert analysis._ruler_scale(f, 1, 1280, 720, TALL, 0.0, 0.25) is not None
+    assert analysis._ruler_scale(f, 1, 1280, 720, TALL, 0.3, 0.25) is None
+    assert analysis._ruler_scale(f, 1, 1280, 720, TALL, None, 0.25) is None
+
+
+def test_velocity_loss() -> None:
+    def reps(*v: float | None) -> list[dict[str, Any]]:
+        return [{"peak_velocity_ms": x} for x in v]
+
+    assert analysis.velocity_loss(reps(0.8, 1.0, 0.9, 0.6)) == 40.0  # best 1.0, last 0.6
+    assert analysis.velocity_loss(reps(1.0, 1.0)) == 0.0
+    assert analysis.velocity_loss(reps(0.9)) is None  # one rep
+    assert analysis.velocity_loss(reps(0.9, None)) is None  # last rep not measured
+    assert analysis.velocity_loss(reps(None, None)) is None
+
+
+def test_the_ruler_is_never_a_rule_metric() -> None:
+    metrics = {rule["metric"] for ex in rules.exercises().values() for rule in ex["rules"]}
+    assert not metrics & {*analysis.RULER, "velocity_loss_pct"}
