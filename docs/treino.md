@@ -107,7 +107,11 @@ No card "Hoje", um exercício do plano com análise (por enquanto só a rosca co
 7. **Pontos:** a série ganha o bônus quando a rosca está no plano **daquele dia**. Isso é guardado no momento da filmagem.
    - Filmar uma série do plano também marca o dia como treinado (origem `video`), sem trocar uma marcação que já existia.
    - Apagar a série não desmarca o dia: use "desfazer".
-8. **Rótulos (Fase 5):** em cada série, "Como foi essa série?": boa / ruim / roubei de propósito / não sei. Toque de novo para limpar. Os rótulos alimentam a calibração (`scripts/workout_eval.py`) e a referência de extensão da pessoa.
+8. **Próxima sessão: até 3 coisas.** Cada regra tem `priority` e `tip` (dica curta, no imperativo).
+   - Depois da análise, as regras que dispararam viram até 3 dicas, ordenadas por (reps afetadas × prioridade), com desempate pela ordem no TOML. Sem LLM; sem alerta, sem dica.
+   - O card "Próximo treino" (só para a própria pessoa) mostra, para cada exercício com análise do próximo dia do plano, as dicas da última série dela daquele exercício ou de uma variante.
+   - As dicas são calculadas na hora a partir das flags guardadas, sem tabela nova. Sem alerta, aparece "Nada a corrigir na última série". Regras ignoradas por uma variante não viram dica.
+9. **Rótulos (Fase 5):** em cada série, "Como foi essa série?": boa / ruim / roubei de propósito / não sei. Toque de novo para limpar. Os rótulos alimentam a calibração (`scripts/workout_eval.py`) e a referência de extensão da pessoa.
 
 Testes: `tests/workout_synth.py` gera uma rosca sintética e as variantes. A correta não dispara alerta; cada uma destas dispara exatamente o seu: (a) pouca extensão, (b) ombro, (c) tronco. Também são cobertos o (d) vídeo em pé, quadros faltando, 30 fps, repetições rápidas, vídeo de frente e braço invisível.
 
@@ -144,3 +148,4 @@ Roteiro sugerido: filmar ~20 séries de rosca, metade certa e metade roubando de
 7. Conferir no celular (PWA instalado) que as cinco abas cabem na barra de baixo.
 8. Com a rosca no plano de hoje: "🎥 filmar uma série", gravar de lado ~8 repetições corretas. Esperar 8 repetições sem alerta, "+1 pt" e o esqueleto acompanhando o corpo no vídeo. Repetir roubando de propósito (cotovelo para a frente, balançar o tronco, descer pela metade) e rotular "roubei de propósito"; rotular as corretas como "boa".
 9. Filmar de frente: deve pedir para filmar de lado. Filmar com o celular na diagonal (~45°): deve pedir "Deixe bem de lado e grave de novo". Terceira série no mesmo dia: "0 pt, já contaram 2".
+10. Depois de uma série com alerta, num dia em que o plano tem rosca também em outro dia: o card "Próximo treino" mostra até 3 dicas da última série. Com uma série sem alerta, mostra "Nada a corrigir na última série".

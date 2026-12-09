@@ -19,7 +19,8 @@ VIEW_HINTS = {
     "frontal": "Filme de frente, com o corpo inteiro no quadro e boa luz.",
     "costas": "Filme de costas, com o corpo inteiro no quadro e boa luz.",
 }
-_RULE_KEYS = {"key", "metric", "above", "text"}
+_RULE_KEYS = {"key", "metric", "above", "text", "priority", "tip"}
+MAX_TIPS = 3
 
 
 def _check_base(key: str, ex: dict[str, Any]) -> None:
@@ -119,6 +120,18 @@ def flags(metrics: dict[str, float | None], rules: list[dict[str, Any]]) -> list
         if value is not None and value > rule["above"]:
             out.append(rule["key"])
     return out
+
+
+def next_session_tips(reps: list[dict[str, Any]], rule_list: list[dict[str, Any]]) -> list[str]:
+    """Up to MAX_TIPS things to fix next time: the rules that fired, by reps affected x
+    priority (ties keep the file order). Rules not in ``rule_list`` (e.g. ignored by a
+    variant) never become a tip. No flags, no tips: nothing is made up."""
+    scored = []
+    for order, rule in enumerate(rule_list):
+        hit = sum(1 for r in reps if rule["key"] in r["flags"])
+        if hit:
+            scored.append((-hit * int(rule["priority"]), order, str(rule["tip"])))
+    return [tip for _, _, tip in sorted(scored)[:MAX_TIPS]]
 
 
 def text(exercise: str, key: str) -> str:

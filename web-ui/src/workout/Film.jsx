@@ -45,6 +45,12 @@ export function SetResult({ set, calibrating }) {
           </li>
         ))}
       </ol>
+      {set.next_session?.length > 0 && (
+        <div class="small">
+          <strong>Na próxima série:</strong>
+          <ol>{set.next_session.map((t) => <li key={t}>{t}</li>)}</ol>
+        </div>
+      )}
       {calibrating && <p class="muted small">Os alertas estão em calibração: são só para você e ainda não valem ponto.</p>}
     </div>
   );

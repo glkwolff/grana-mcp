@@ -50,6 +50,8 @@ key = "a"
 metric = "m"
 above = 1
 text = "t"
+priority = 1
+tip = "faça assim"
 """
 
 
@@ -105,3 +107,29 @@ def test_variants_inherit_and_switch_rules_off() -> None:
 def test_bad_variants_fail_on_load(variant: str, message: str) -> None:
     with pytest.raises(ValueError, match=message):
         rules.load(BASE + variant)
+
+
+def rule(key: str, priority: int) -> dict[str, object]:
+    return {
+        "key": key,
+        "metric": key,
+        "above": 1,
+        "text": key,
+        "priority": priority,
+        "tip": f"dica {key}",
+    }
+
+
+def reps_with(*flag_lists: list[str]) -> list[dict[str, object]]:
+    return [{"flags": f} for f in flag_lists]
+
+
+def test_next_session_tips() -> None:
+    rs = [rule("a", 1), rule("b", 3), rule("c", 2), rule("d", 1)]
+    # a: 4 reps x 1 = 4; b: 1 x 3 = 3; c: 2 x 2 = 4 (tie with a: file order); d: 1 x 1 = 1
+    reps = reps_with(["a", "c"], ["a", "c"], ["a"], ["a", "b", "d"], [])
+    assert rules.next_session_tips(reps, rs) == ["dica a", "dica c", "dica b"]  # at most 3
+    assert rules.next_session_tips(reps_with([], []), rs) == []
+    assert rules.next_session_tips([], rs) == []
+    # A rule left out of the list (ignored by a variant) never becomes a tip.
+    assert rules.next_session_tips(reps_with(["a"], ["b"]), [rule("b", 1)]) == ["dica b"]

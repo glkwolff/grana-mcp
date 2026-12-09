@@ -245,3 +245,34 @@ def test_a_variant_scores_as_the_planned_exercise(conn: sqlite3.Connection) -> N
     ]
     assert "rosca_halter_roubada" not in page["analyses"]
     assert page["week_score"]["bonus"] == 1
+
+
+def test_next_session_card(conn: sqlite3.Connection) -> None:
+    ana, bia = wt(actor="ana"), wt(actor="bia")
+    today = ana.today()
+    tomorrow = (today.weekday() + 1) % 7
+    ana.set_workout_plan("ana", [curl_day(today.weekday()), curl_day(tomorrow)])
+    bia.set_workout_plan("bia", [curl_day(tomorrow)])
+    upcoming = ana.page()["next_session"]
+    assert (upcoming["in_days"], upcoming["name"], upcoming["items"]) == (1, "Braço", [])
+
+    got = ana.analyze_set(payload(Curl(extension=130, trunk_lean=18)))
+    assert got["next_session"] == [
+        "Estique o cotovelo até o fim na descida.",
+        "Fique com o tronco parado; se precisar, use menos peso.",
+    ]
+    item = ana.page()["next_session"]["items"][0]
+    assert item["exercise"] == "Rosca com halteres" and item["tips"] == got["next_session"]
+    # Bia never sees Ana's tips, and has none of her own.
+    assert bia.page()["next_session"]["items"] == []
+
+    # The latest set counts, variants included; ignored rules don't become tips.
+    cheat = ana.analyze_set(payload(Curl(trunk_lean=18), exercise="rosca_halter_roubada"))
+    assert cheat["next_session"] == []
+    item = ana.page()["next_session"]["items"][0]
+    assert item["tips"] == [] and item["set_name"].endswith("(roubada de propósito)")
+
+
+def test_no_plan_no_next_session(conn: sqlite3.Connection) -> None:
+    assert wt(actor="ana").page()["next_session"] is None
+    assert wt(actor=None).page()["next_session"] is None

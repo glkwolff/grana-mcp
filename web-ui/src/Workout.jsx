@@ -79,6 +79,28 @@ export function Workout({ onAsk, onUnauthorized, refresh }) {
         </section>
       )}
 
+      {data.next_session?.items.length > 0 && (
+        <section class="card">
+          <header class="card-head">
+            <h2>Próximo treino</h2>
+            <span class="muted small">{data.next_session.in_days === 1 ? "amanhã" : data.next_session.day}{data.next_session.name ? ` · ${data.next_session.name}` : ""} · só você vê</span>
+          </header>
+          <ul class="next-tips">
+            {data.next_session.items.map((it) => (
+              <li key={it.exercise}>
+                <strong>{it.exercise}</strong>
+                <span class="muted small"> · da última série ({it.set_day.slice(8, 10)}/{it.set_day.slice(5, 7)})</span>
+                {it.tips.length ? (
+                  <ol class="small">{it.tips.map((t) => <li key={t}>{t}</li>)}</ol>
+                ) : (
+                  <p class="small muted">Nada a corrigir na última série.</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {anyPlan && <Score s={data.week_score} last={data.last_week_points} sub="a casa soma junta" />}
 
       {data.my_sets.length > 0 && (

@@ -23,18 +23,24 @@ key = "extensao_incompleta"
 metric = "extension_gap"  # reference extension - this rep's extension, degrees
 above = 15                # chute inicial, não calibrado
 text = "Desceu pouco: estique o braço até embaixo antes de subir de novo."
+priority = 3               # higher = shown first among the next-session tips
+tip = "Estique o cotovelo até o fim na descida."
 
 [[rosca_halter.rules]]
 key = "ombro_ajudando"
 metric = "shoulder_swing"  # how far the upper arm moved forward from the trunk, degrees
 above = 25                 # chute inicial, não calibrado
 text = "O ombro ajudou: mantenha o cotovelo colado ao lado do corpo."
+priority = 2               # higher = shown first among the next-session tips
+tip = "Mantenha o cotovelo colado ao lado do corpo."
 
 [[rosca_halter.rules]]
 key = "tronco_balancando"
 metric = "trunk_swing"  # range of the trunk's tilt during the rep, degrees
 above = 10              # chute inicial, não calibrado
 text = "O tronco balançou: fique firme e use menos peso se precisar."
+priority = 2               # higher = shown first among the next-session tips
+tip = "Fique com o tronco parado; se precisar, use menos peso."
 
 # Variants: the same movement done a certain way on purpose. Declared, never detected: the
 # person picks one before filming. They inherit everything from the base and only switch
