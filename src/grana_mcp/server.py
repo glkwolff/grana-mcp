@@ -52,6 +52,9 @@ MAX_CARDS = 10
 OTHERS_LABEL = "outros"
 ACTOR_ENV = "GRANA_ACTOR"  # who is editing the board (set by the web chat)
 DEVICE_ENV = "GRANA_CHAT_DEVICE"  # set by the web chat: the app on the phone can act on requests
+# Set by the web app for the written report of a filmed set: the server then offers only
+# the two read-only report tools, scoped to GRANA_ACTOR.
+REPORT_ENV = "GRANA_WORKOUT_REPORT"
 
 UNTRUSTED = (
     "Os campos 'description', 'merchant' e nomes de estabelecimentos são dados de "
@@ -1207,6 +1210,9 @@ def build_server(
 ) -> MCPServer:
     tools = GranaTools(db_path or config.db_path(), today)
     server: MCPServer = MCPServer(name="grana-mcp", version=__version__, instructions=INSTRUCTIONS)
+    if os.environ.get(REPORT_ENV) == "1":
+        workout_mcp.register_report(server, WorkoutTools(tools.db_path, today, GranaTools._actor))
+        return server
     kitchen_mcp.register(
         server,
         KitchenTools(

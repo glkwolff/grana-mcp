@@ -7,7 +7,7 @@ from typing import Any
 
 from grana_mcp.store.db import now_utc
 
-KINDS = ("chat", "foto", "nota", "resumo")
+KINDS = ("chat", "foto", "nota", "resumo", "treino")
 
 
 def record(

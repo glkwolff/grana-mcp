@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import httpx
 from mcp.server.mcpserver.exceptions import ToolError
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
@@ -32,7 +33,7 @@ from grana_mcp import config, memory
 from grana_mcp.kitchen import geo, places, prices, receipt
 from grana_mcp.kitchen.service import KitchenTools
 from grana_mcp.kitchen.store import KitchenError
-from grana_mcp.notify import push
+from grana_mcp.notify import alerts, push
 from grana_mcp.notify import service as notify
 from grana_mcp.server import PRICES_ENV, GranaTools
 from grana_mcp.store import db
@@ -44,6 +45,7 @@ from grana_mcp.web.claude_runner import (
     estimate_photo,
     prepare,
     run_turn,
+    write_report,
 )
 from grana_mcp.web.limits import AuthGuard, ChatLimits
 from grana_mcp.workout import model as pose_model
@@ -563,7 +565,7 @@ def create_app(
         except Denied as d:
             return d.response
         action = request.path_params.get("action")
-        if action not in ("delete", "label"):
+        if action not in ("delete", "label", "report"):
             return JSONResponse(
                 {"error": "ação desconhecida"}, status_code=404, headers=SECURITY_HEADERS
             )
@@ -577,6 +579,16 @@ def create_app(
                 raise ValueError("id: número da série")
             if action == "delete":
                 await asyncio.to_thread(w.delete_set, set_id)
+            elif action == "report":
+                wait = state.limits.take(user)
+                if wait:
+                    return _too_many(
+                        f"limite de pedidos atingido; tente em {wait // 60 + 1} min", wait
+                    )
+                await asyncio.to_thread(w.start_report, set_id)
+                task = asyncio.create_task(_report_job(state.runner, w, user, set_id))
+                REPORT_TASKS.add(task)
+                task.add_done_callback(REPORT_TASKS.discard)
             else:
                 value = body.get("label")
                 if value is not None and not isinstance(value, str):
@@ -862,6 +874,48 @@ def _snapshot(user: str | None = None) -> str:
     except (ToolError, sqlite3.Error, OSError):
         log.warning("could not build the household snapshot")
         return ""
+
+
+REPORT_TASKS: set[asyncio.Task[None]] = set()  # running set reports (kept from GC)
+
+
+async def _report_job(runner: RunnerConfig, w: WorkoutTools, user: str, set_id: int) -> None:
+    """Write the report of one of the person's sets (the model reads only that person's
+    metrics, through the report-only MCP tools), save it and tell the person's phones."""
+    text: str | None = None
+    try:
+        text, event = await write_report(runner, user, set_id)
+        _record_usage(user, event, 0, "treino")
+    except Exception:  # a failed report must still be marked as failed
+        log.warning("set report %s failed", set_id)
+    try:
+        await asyncio.to_thread(w.finish_report, set_id, text)
+    except (ValueError, sqlite3.Error):
+        log.warning("could not save set report %s", set_id)
+        return
+    log.info("set report %s: %s", set_id, "ready" if text else "failed")
+    await asyncio.to_thread(_tell_report, user, text is not None)
+
+
+def _tell_report(user: str, ok: bool) -> None:
+    """Best effort push to the person's own phones; without push set up, nothing."""
+    alert = alerts.Alert(
+        "_treino_relatorio",
+        "Relatório da série pronto" if ok else "Não deu para escrever o relatório",
+        "Toque para ver na aba Treino." if ok else "Tente de novo na aba Treino.",
+        url="/#treino",
+        tag="treino-relatorio",
+        to=(user.lower(),),
+    )
+    try:
+        conn = db.connect(config.db_path())
+        try:
+            with httpx.Client() as client:
+                notify.make_deliver(conn, client, user)(alert)
+        finally:
+            conn.close()
+    except (push.PushError, httpx.HTTPError, sqlite3.Error, OSError, ValueError):
+        log.info("set report push not sent")
 
 
 def _record_usage(user: str, event: dict[str, Any], tools: int, kind: str = "chat") -> None:

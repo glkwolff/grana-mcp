@@ -327,6 +327,60 @@ class WorkoutTools:
         with self._conn() as conn:
             sets.label(conn, self._me(conn), set_id, value)
 
+    # --- the written report of a set (only when the person asks for it) ---
+
+    def start_report(self, set_id: int) -> None:
+        with self._conn() as conn:
+            sets.start_report(conn, self._me(conn), set_id)
+
+    def finish_report(self, set_id: int, text: str | None) -> None:
+        with self._conn() as conn:
+            sets.finish_report(conn, self._me(conn), set_id, text)
+
+    def workout_set_detail(self, set_id: int) -> dict[str, Any]:
+        """One of the person's own filmed sets, for the written report: per rep the metrics,
+        the phases and the alerts, plus the rules that judged it. Never someone else's set,
+        never landmarks (there are none stored)."""
+        with self._conn() as conn:
+            found = sets.mine(conn, self._me(conn), set_id)
+        if not found:
+            raise WorkoutError("série não encontrada")
+        item = found[0]
+        ex = rules.get(item["exercise"]) or {}
+        base = rules.get(rules.base_of(item["exercise"])) or {}
+        ignored = [
+            {"key": r["key"], "text": r["text"]}
+            for r in base.get("rules", [])
+            if r["key"] in ex.get("ignores", [])
+        ]
+        return {
+            "exercise": ex.get("name", item["exercise"]),
+            "day": item["day"],
+            "side": item["side"],
+            "label": item["label"],
+            "extension_ref": item["extension_ref"],
+            "alerts_calibrating": not score.CLEAN_POINTS,
+            "rules": [
+                {"key": r["key"], "metric": r["metric"], "above": r["above"], "text": r["text"]}
+                for r in ex.get("rules", [])
+            ],
+            "ignored_by_variant": ignored,
+            "units": {
+                "extension, flexion": "ângulo do cotovelo em graus (180 = reto)",
+                "extension_gap": "graus que faltaram para esticar até a referência",
+                "shoulder_swing": "graus que o braço foi para a frente no ombro",
+                "trunk_swing": "graus que o tronco balançou",
+                "start, end, base_s, ascent_s, top_s, descent_s": (
+                    "segundos; fases: base (braço esticado), subida, topo, descida"
+                ),
+                "ascent_deg, descent_deg": "graus subidos e descidos",
+            },
+            "reps": [
+                {**r, "flags": [rules.text(item["exercise"], k) for k in r["flags"]]}
+                for r in item["reps"]
+            ],
+        }
+
     @staticmethod
     def _next_session(
         conn: sqlite3.Connection, pid: str, days: list[dict[str, Any]], today: date
