@@ -4,12 +4,12 @@
 // skeleton over the video, and are dropped when this closes.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Markdown } from "../markdown.jsx";
+import { LiveSet, liveSupported } from "./Live.jsx";
 import { analyze, closeVideo, loadLandmarker, openVideo } from "./pose.js";
+import { drawSkeleton } from "./skeleton.js";
 
 const FPS = 15; // frames analysed per second (docs/treino-spike.md)
 const MAX_SECONDS = 62;
-// Lines between the 12 landmarks kept (pose.js KEEP): shoulders, arms, trunk, hips, legs.
-const BONES = [[0, 1], [0, 2], [2, 4], [1, 3], [3, 5], [0, 6], [1, 7], [6, 7], [6, 8], [8, 10], [7, 9], [9, 11]];
 const round = (v) => Math.round(v * 10000) / 10000;
 const sec = (v) => `${v.toFixed(1).replace(".", ",")} s`;
 // How the app names a set's phases and its effort half (server: rules.words). Sets of an
@@ -182,16 +182,6 @@ export function SetChart({ series, reps, onSeek, label = "Ângulo do cotovelo" }
   );
 }
 
-function drawSkeleton(g, f, w, h) {
-  g.strokeStyle = "#2fbf71"; g.lineWidth = 3;
-  for (const [a, b] of BONES) {
-    if (f[a][2] < 0.5 || f[b][2] < 0.5) continue;
-    g.beginPath();
-    g.moveTo(f[a][0] * w, f[a][1] * h);
-    g.lineTo(f[b][0] * w, f[b][1] * h);
-    g.stroke();
-  }
-}
 
 // The same chart as SetChart, painted on a canvas band, with a cursor at time t (seconds).
 function drawChart(g, series, reps, t, top, w, h) {
@@ -312,6 +302,16 @@ export function FilmSet({ pose, exercise, name, filming, post, onDone, onClose, 
 
   useEffect(() => () => { if (src) URL.revokeObjectURL(src); run.current = null; }, [src]);
 
+  // "Ao vivo": the frames come from the camera instead of a video; same analysis after.
+  async function sendLive(frames, width, height) {
+    const data = await post("/api/workout/analyze", { exercise: chosen, fps: FPS, width, height, frames });
+    run.current = null;
+    setResult(data.set);
+    setSrc(null);
+    setStep("done");
+    onDone(data.page);
+  }
+
   async function choose(file) {
     if (!file) return;
     setError(""); setStep("working"); setProgress(0);
@@ -370,13 +370,23 @@ export function FilmSet({ pose, exercise, name, filming, post, onDone, onClose, 
             </fieldset>
           )}
           {pose?.available ? (
-            <label class="primary wide file-button">Escolher ou gravar o vídeo
-              <input type="file" accept="video/*" capture="environment" hidden onChange={(e) => choose(e.currentTarget.files[0])} />
-            </label>
+            <>
+              <label class="primary wide file-button">Escolher ou gravar o vídeo
+                <input type="file" accept="video/*" capture="environment" hidden onChange={(e) => choose(e.currentTarget.files[0])} />
+              </label>
+              {filming?.live && liveSupported() && (
+                <button class="wide live-button" onClick={() => { setError(""); setStep("live"); }}>
+                  📷 Ao vivo: contar em voz alta
+                </button>
+              )}
+            </>
           ) : (
             <p class="empty-hint">O detector de pose ainda não foi baixado no PC: rode <code>grana-mcp web modelo-treino</code> lá.</p>
           )}
         </>
+      )}
+      {step === "live" && (
+        <LiveSet pose={pose} cfg={filming.live} onFrames={sendLive} onCancel={() => setStep("intro")} />
       )}
       {step === "working" && (
         <div>
@@ -386,13 +396,15 @@ export function FilmSet({ pose, exercise, name, filming, post, onDone, onClose, 
       )}
       {step === "done" && result && (
         <>
-          <div class="film-video">
-            <video ref={videoEl} src={src} controls playsInline muted onTimeUpdate={draw} onSeeked={draw} onLoadedData={draw} />
-            <canvas ref={canvas} />
-          </div>
+          {src && (
+            <div class="film-video">
+              <video ref={videoEl} src={src} controls playsInline muted onTimeUpdate={draw} onSeeked={draw} onLoadedData={draw} />
+              <canvas ref={canvas} />
+            </div>
+          )}
           <SetChart series={result.series} reps={result.reps} label={wordsOf(result).angle}
             onSeek={(t) => { if (videoEl.current) { videoEl.current.currentTime = t; draw(); } }} />
-          <OverlayVideo src={src} frames={run.current?.frames} series={result.series} reps={result.reps} />
+          {src && <OverlayVideo src={src} frames={run.current?.frames} series={result.series} reps={result.reps} />}
           <SetResult set={result} calibrating={calibrating} />
           {extra?.(result)}
         </>

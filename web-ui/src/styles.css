@@ -382,6 +382,11 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .file-button { display: block; text-align: center; cursor: pointer; }
 .film-video { position: relative; margin: 8px 0; }
 .film-video video { width: 100%; height: auto; display: block; border-radius: 8px; }
+/* "Ao vivo": the camera with the skeleton and the rep count drawn big over it. */
+.live-video video { background: #000; min-height: 200px; }
+.live-big { position: absolute; top: 8px; right: 12px; font-size: 64px; font-weight: 700; line-height: 1;
+  color: #fff; text-shadow: 0 2px 8px rgba(0, 0, 0, .7); font-variant-numeric: tabular-nums; pointer-events: none; }
+.live-button { margin-top: 8px; }
 .film-video canvas { position: absolute; inset: 0; pointer-events: none; }
 .set-result .reps { padding-left: 20px; margin: 6px 0; }
 .set-result .reps li { margin: 2px 0; }
