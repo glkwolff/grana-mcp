@@ -80,3 +80,33 @@ def test_the_phone_gets_the_servers_thresholds() -> None:
             "min_travel": ex["min_travel"],
             "min_rep_seconds": ex["min_rep_seconds"],
         }
+
+
+POSE = ROOT / "web-ui" / "src" / "workout" / "pose.js"
+PICK = """
+import { pick } from %s;
+const p = (x, y, v) => ({ x, y, visibility: v });
+const all = Array.from({ length: 33 }, () => p(0.5, 0.5, 0.9));
+all[27] = p(0.4, 3.7, 0.2);    // left ankle far below the picture (body cut off)
+all[28] = p(-5, NaN, 0.8);     // right ankle: nonsense
+all[25] = p(0.45, 1.6, 0.7);   // left knee a bit below: still a valid guess
+all[11] = p(0.3, 0.2, undefined);
+console.log(JSON.stringify(pick({ landmarks: [all] })));
+"""
+
+
+def test_points_outside_the_picture_go_as_not_seen() -> None:
+    # Live, with the feet out of the picture, the detector returned y = 3.7 and the server
+    # refused the whole set (frames[236]). The phone now sends such a point as not seen.
+    assert NODE is not None
+    out = subprocess.run(  # noqa: S603 - fixed node binary and our own module
+        [NODE, "--input-type=module", "-e", PICK % json.dumps(POSE.as_uri())],
+        capture_output=True, text=True, check=True, timeout=60,
+    )  # fmt: skip
+    frame = json.loads(out.stdout)
+    assert frame[10] == [0.4, 2, 0]  # left ankle: clamped, not seen
+    assert frame[11] == [-1, 0, 0]  # right ankle: clamped, not seen
+    assert frame[8] == [0.45, 1.6, 0.7]  # a guess just outside is kept as it is
+    assert frame[0][2] == 0  # no visibility from the detector: not seen
+    body = {"exercise": "flexao", "fps": 15, "width": 720, "height": 1280, "frames": [frame]}
+    assert analysis.validate(body)[1] == [frame]  # the server takes it

@@ -61,6 +61,8 @@ export function LiveSet({ pose, cfg, exercise, post, onFrames, onCancel }) {
     r.landmarker?.close();
     r.wake?.release?.().catch(() => {});
     if (videoEl.current) videoEl.current.srcObject = null;
+    const c = canvas.current; // the last skeleton must not stay drawn over the page
+    if (c) { c.getContext("2d").clearRect(0, 0, c.width, c.height); c.width = 0; c.height = 0; }
   }
   useEffect(() => stop, []);
 
