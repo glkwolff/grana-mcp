@@ -33,6 +33,49 @@ NO_PLAN = "combine um plano no chat"
 BACK_DAYS = 7  # how far back a workout can be marked
 
 
+METRIC_UNITS = {
+    "extension_gap": "graus que faltaram para esticar até a referência",
+    "flexion_gap": "graus que faltaram para dobrar até a profundidade de referência",
+    "shoulder_swing": "graus que o braço foi para a frente no ombro",
+    "trunk_swing": "graus que o tronco balançou",
+    "body_line": "graus que a linha ombro-quadril-tornozelo dobrou (0 = corpo reto)",
+    "thigh_depth": "graus da coxa acima da horizontal no ponto mais baixo (0 = paralela ao chão)",
+    "trunk_lean": "graus do tronco em relação à vertical no ponto mais baixo",
+    "knee_bend": "graus que o joelho dobrou (0 = reto)",
+}
+
+
+def _units(exercise: str) -> dict[str, str]:
+    """What each number of a set of ``exercise`` means, for the written report."""
+    ex = rules.get(exercise) or {}
+    w = rules.words(exercise if ex else "rosca_halter")
+    phases: list[str] = list(w["phases"])
+    first, turn, second = phases
+    lift, track = phases[int(w["lift"])], str(w["track"])
+    joint = str(w["angle"]).lower()
+    return {
+        "extension, flexion": (
+            f"{joint} em graus (180 = reto), no ponto mais esticado e no mais dobrado"
+        ),
+        **{m: METRIC_UNITS[m] for m in ex.get("metrics", [])},
+        "start, end, base_s, ascent_s, top_s, descent_s": (
+            f"segundos; fases na ordem do movimento: base (parado na posição inicial), "
+            f"{first} (ascent_s), {turn} (top_s), {second} (descent_s)"
+        ),
+        "ascent_deg, descent_deg": f"graus percorridos na {first} e na {second}",
+        "wrist_travel_cm": (
+            f"centímetros que o {track} percorreu na {lift} (linha reta); "
+            "aproximado, pela altura da pessoa; vazio sem altura, sem as pernas no quadro ou "
+            "sem a câmera de lado"
+        ),
+        "peak_velocity_ms": f"velocidade máxima do {track} na {lift}, em metros por segundo",
+        "velocity_loss_pct": (
+            f"quanto a última repetição foi mais lenta na {lift} que a mais rápida, em % "
+            "(só informação, não é alerta)"
+        ),
+    }
+
+
 class WorkoutTools:
     def __init__(
         self,
@@ -272,6 +315,7 @@ class WorkoutTools:
             "name": ex.get("name", item["exercise"]),
             "flagged": sum(1 for r in item["reps"] if r["flags"]),
             "velocity_loss_pct": analysis.velocity_loss(item["reps"]),
+            "words": rules.words(item["exercise"]) if ex else None,
             "reps": [
                 {
                     **r,
@@ -370,26 +414,7 @@ class WorkoutTools:
                 for r in ex.get("rules", [])
             ],
             "ignored_by_variant": ignored,
-            "units": {
-                "extension, flexion": "ângulo do cotovelo em graus (180 = reto)",
-                "extension_gap": "graus que faltaram para esticar até a referência",
-                "shoulder_swing": "graus que o braço foi para a frente no ombro",
-                "trunk_swing": "graus que o tronco balançou",
-                "start, end, base_s, ascent_s, top_s, descent_s": (
-                    "segundos; fases: base (braço esticado), subida, topo, descida"
-                ),
-                "ascent_deg, descent_deg": "graus subidos e descidos",
-                "wrist_travel_cm": (
-                    "centímetros que o punho subiu (em linha reta, do braço esticado ao topo); "
-                    "aproximado, pela altura da pessoa; vazio sem altura, sem as pernas no "
-                    "quadro ou sem a câmera de lado"
-                ),
-                "peak_velocity_ms": "velocidade máxima do punho na subida, em metros por segundo",
-                "velocity_loss_pct": (
-                    "quanto a última repetição subiu mais devagar que a mais rápida, em % "
-                    "(só informação, não é alerta)"
-                ),
-            },
+            "units": _units(item["exercise"]),
             "velocity_loss_pct": analysis.velocity_loss(item["reps"]),
             "reps": [
                 {**r, "flags": [rules.text(item["exercise"], k) for k in r["flags"]]}

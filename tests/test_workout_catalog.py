@@ -27,7 +27,7 @@ def test_catalog_is_complete_and_curated() -> None:
     # pt-BR names, not the source's English ones
     assert items["supino_reto_barra"]["name"] == "Supino reto com barra"
     assert items["rosca_halter"]["analysis"] == "rosca_halter"
-    assert sum("analysis" in e for e in items.values()) == 1
+    assert sum("analysis" in e for e in items.values()) == 46  # tests/test_workout_moves.py
     # every major group in the guidelines has exercises for it
     for muscles in catalog.groups().values():
         assert any(set(muscles) & set(e["primary"]) for e in items.values())

@@ -162,6 +162,9 @@ def plans(conn: sqlite3.Connection) -> dict[str, list[dict[str, Any]]]:
             days.append(
                 {"weekday": int(weekday), "day": DAYS[weekday], "name": name, "exercises": []}
             )
+        # The catalog decides which exercises have a video analysis, read now: a plan saved
+        # before an analysis existed gets it too.
+        item = catalog.exercises().get(key or "")
         days[-1]["exercises"].append(
             {
                 "exercise": ex,
@@ -170,7 +173,7 @@ def plans(conn: sqlite3.Connection) -> dict[str, list[dict[str, Any]]]:
                 "reps": _reps(lo, hi),
                 "note": note,
                 "superset": superset,
-                "analysis": analysis,
+                "analysis": item.get("analysis") if item else analysis,
             }
         )
     return out

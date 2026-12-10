@@ -100,7 +100,7 @@ def test_validate_accepts_what_the_phone_sends() -> None:
 @pytest.mark.parametrize(
     ("change", "message"),
     [
-        ({"exercise": "supino"}, "exercise"),
+        ({"exercise": "prancha"}, "exercise"),
         ({"fps": 60}, "fps"),
         ({"fps": True}, "fps"),
         ({"fps": float("nan")}, "fps"),
@@ -125,7 +125,7 @@ def test_validate_is_strict(change: dict[str, Any], message: str) -> None:
 
 def test_rules_engine() -> None:
     ex = rules.get("rosca_halter")
-    assert ex is not None and rules.get("supino") is None
+    assert ex is not None and rules.get("prancha") is None
     assert rules.flags({"shoulder_swing": 30, "trunk_swing": None}, ex["rules"]) == [
         "ombro_ajudando"
     ]

@@ -47,7 +47,7 @@ side_max = 0.25
 front_min = 0.7
 [[ex.rules]]
 key = "a"
-metric = "m"
+metric = "trunk_swing"
 above = 1
 text = "t"
 priority = 1
@@ -92,7 +92,7 @@ def test_variants_inherit_and_switch_rules_off() -> None:
     assert rules.variants("rosca_halter") == ["rosca_halter_roubada"]
     assert rules.base_of("rosca_halter_roubada") == "rosca_halter"
     assert rules.base_of("rosca_halter") == "rosca_halter"
-    assert rules.base_of("supino") == "supino"  # unknown: its own base
+    assert rules.base_of("prancha") == "prancha"  # unknown: its own base
 
 
 @pytest.mark.parametrize(

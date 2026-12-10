@@ -2,6 +2,21 @@
 # Every number here is a first guess (chute inicial, não calibrado): they change only after
 # scripts/workout_eval.py has run on labelled sets. Bump rules_version when anything changes,
 # so old sets keep saying which rules judged them.
+#
+# How the movement is read (all optional; the defaults are the curl's):
+#   joint     the angle that counts the reps: elbow (shoulder-elbow-wrist), knee
+#             (hip-knee-ankle) or hip (shoulder-hip-knee)
+#   starts    "extended" (the rep goes straight -> bent -> straight) or "flexed" (bent ->
+#             straight -> bent)
+#   lift      which half of the rep is the effort (concentric): "first" or "second"; the ruler
+#             (cm and m/s) measures that half
+#   track     the point the ruler follows: wrist, shoulder or hip
+#   phases    words for [first half, turn, second half] in the app (stored as ascent_s, top_s,
+#             descent_s: first half, turn, second half, whatever the exercise)
+#   metrics   what is measured per rep besides the joint's extension and flexion (see
+#             analysis.METRICS); every rule's metric must be here
+#   depth_ref the joint angle of a full bend, for flexion_gap
+#   setup     one more filming instruction, shown before filming
 
 [rosca_halter]
 name = "Rosca com halteres"
@@ -11,6 +26,7 @@ min_rep_seconds = 0.4     # shorter swings are noise  # chute inicial, não cali
 extension_ref = 160       # elbow angle of a full extension, filmed from the side  # chute inicial, não calibrado
 extension_ref_min_sets = 3  # sets labelled "boa" before the person's own reference replaces it
 view = "lateral"          # where the camera must be: lateral, frontal or costas
+metrics = ["extension_gap", "shoulder_swing", "trunk_swing"]
 
 # Shoulders' horizontal distance / trunk length, median over the clip: ~0 filmed from the
 # side, high from the front or back, in between when the phone was diagonal.
@@ -41,6 +57,317 @@ above = 10              # chute inicial, não calibrado
 text = "O tronco balançou: fique firme e use menos peso se precisar."
 priority = 2               # higher = shown first among the next-session tips
 tip = "Fique com o tronco parado; se precisar, use menos peso."
+
+# --- Push-up (also close-grip, incline and feet-elevated: catalog.json maps them here) ---
+
+[flexao]
+name = "Flexão de braço"
+rules_version = 1
+joint = "elbow"
+starts = "extended"       # arms straight at the top
+lift = "second"           # going up is the effort
+track = "shoulder"
+phases = ["descida", "embaixo", "subida"]
+min_travel = 30           # chute inicial, não calibrado
+min_rep_seconds = 0.4     # chute inicial, não calibrado
+extension_ref = 160       # elbow straight at the top  # chute inicial, não calibrado
+extension_ref_min_sets = 3
+depth_ref = 90            # elbow at ~90 degrees at the bottom  # chute inicial, não calibrado
+view = "lateral"
+setup = "Celular no chão, de lado, a uns 2 metros, pegando da cabeça aos pés."
+metrics = ["extension_gap", "flexion_gap", "body_line"]
+
+[flexao.camera]
+side_max = 0.25           # chute inicial, não calibrado
+front_min = 0.7           # chute inicial, não calibrado
+
+[[flexao.rules]]
+key = "descida_curta"
+metric = "flexion_gap"    # elbow angle at the bottom - depth_ref, degrees
+above = 20                # chute inicial, não calibrado
+text = "Desceu pouco: leve o peito até perto do chão, com o cotovelo perto de 90°."
+priority = 3
+tip = "Desça até o cotovelo chegar perto de 90°."
+
+[[flexao.rules]]
+key = "quadril_fora_da_linha"
+metric = "body_line"      # most the shoulder-hip-ankle line bent during the rep, degrees
+above = 15                # chute inicial, não calibrado
+text = "O quadril saiu da linha: contraia abdômen e glúteo para o corpo ficar reto, como uma prancha."
+priority = 3
+tip = "Corpo reto como uma prancha: contraia abdômen e glúteo."
+
+[[flexao.rules]]
+key = "extensao_incompleta"
+metric = "extension_gap"
+above = 15                # chute inicial, não calibrado
+text = "Não esticou em cima: termine cada repetição com os braços retos."
+priority = 2
+tip = "Estique os braços no topo de cada repetição."
+
+# --- Squat (bodyweight, barbell, goblet, dumbbells, front, Smith, band, sumo) ---
+
+[agachamento]
+name = "Agachamento"
+rules_version = 1
+joint = "knee"
+starts = "extended"
+lift = "second"
+track = "hip"
+phases = ["descida", "embaixo", "subida"]
+min_travel = 30           # chute inicial, não calibrado
+min_rep_seconds = 0.5     # chute inicial, não calibrado
+extension_ref = 165       # knee straight at the top  # chute inicial, não calibrado
+extension_ref_min_sets = 3
+view = "lateral"
+setup = "Celular de lado, na altura do quadril, pegando da cabeça aos pés."
+metrics = ["extension_gap", "thigh_depth", "trunk_lean"]
+
+[agachamento.camera]
+side_max = 0.25           # chute inicial, não calibrado
+front_min = 0.7           # chute inicial, não calibrado
+
+[[agachamento.rules]]
+key = "agachou_pouco"
+metric = "thigh_depth"    # thigh angle above the horizontal at the bottom, degrees
+above = 20                # chute inicial, não calibrado
+text = "Desceu pouco: se for confortável, leve a coxa mais perto da linha do chão."
+priority = 2
+tip = "Desça mais, até a coxa chegar perto da horizontal, se for confortável."
+
+[[agachamento.rules]]
+key = "tronco_inclinado"
+metric = "trunk_lean"     # trunk angle from the vertical at the bottom, degrees
+above = 55                # chute inicial, não calibrado
+text = "O tronco inclinou muito para a frente: peito aberto e o peso no meio do pé."
+priority = 3
+tip = "Peito aberto e peso no meio do pé ao descer."
+
+[[agachamento.rules]]
+key = "extensao_incompleta"
+metric = "extension_gap"
+above = 15                # chute inicial, não calibrado
+text = "Não terminou de subir: estique os joelhos em cima."
+priority = 1
+tip = "Suba até estender os joelhos."
+
+# --- Romanian deadlift and stiff (the hip moves, the knee stays almost straight) ---
+
+[terra_romeno]
+name = "Terra romeno / stiff"
+rules_version = 1
+joint = "hip"
+starts = "extended"
+lift = "second"
+track = "wrist"
+phases = ["descida", "embaixo", "subida"]
+min_travel = 30           # chute inicial, não calibrado
+min_rep_seconds = 0.5     # chute inicial, não calibrado
+extension_ref = 170       # hip straight at the top  # chute inicial, não calibrado
+extension_ref_min_sets = 3
+view = "lateral"
+setup = "Celular de lado, na altura do quadril, pegando da cabeça aos pés."
+metrics = ["extension_gap", "knee_bend"]
+
+[terra_romeno.camera]
+side_max = 0.25           # chute inicial, não calibrado
+front_min = 0.7           # chute inicial, não calibrado
+
+[[terra_romeno.rules]]
+key = "joelho_dobrando"
+metric = "knee_bend"      # 180 - the most bent knee angle during the rep, degrees
+above = 40                # chute inicial, não calibrado
+text = "O joelho dobrou demais: aqui ele fica quase reto e quem desce é o quadril, indo para trás."
+priority = 3
+tip = "Joelho quase reto: leve o quadril para trás ao descer."
+
+[[terra_romeno.rules]]
+key = "extensao_incompleta"
+metric = "extension_gap"
+above = 15                # chute inicial, não calibrado
+text = "Não terminou de subir: estenda o quadril em cima, sem jogar o tronco para trás."
+priority = 2
+tip = "Termine em pé, com o quadril estendido."
+
+# --- Hip thrust and glute bridge ---
+
+[elevacao_pelvica]
+name = "Elevação pélvica / ponte de glúteo"
+rules_version = 1
+joint = "hip"
+starts = "flexed"         # hip down, bent
+lift = "first"            # going up is the effort
+track = "hip"
+phases = ["subida", "em cima", "descida"]
+min_travel = 25           # chute inicial, não calibrado
+min_rep_seconds = 0.5     # chute inicial, não calibrado
+extension_ref = 170       # shoulder, hip and knee in line at the top  # chute inicial, não calibrado
+extension_ref_min_sets = 3
+view = "lateral"
+setup = "Celular no chão, de lado, pegando dos ombros aos pés."
+metrics = ["extension_gap"]
+
+[elevacao_pelvica.camera]
+side_max = 0.25           # chute inicial, não calibrado
+front_min = 0.7           # chute inicial, não calibrado
+
+[[elevacao_pelvica.rules]]
+key = "subiu_pouco"
+metric = "extension_gap"
+above = 15                # chute inicial, não calibrado
+text = "Não subiu até o fim: leve o quadril até alinhar ombro, quadril e joelho."
+priority = 3
+tip = "Suba o quadril até ombro, quadril e joelho ficarem em linha."
+
+# --- Overhead press (dumbbells, barbell standing or seated, kettlebells, band, machine) ---
+
+[desenvolvimento]
+name = "Desenvolvimento"
+rules_version = 1
+joint = "elbow"
+starts = "flexed"         # weight at the shoulders
+lift = "first"
+track = "wrist"
+phases = ["subida", "em cima", "descida"]
+min_travel = 30           # chute inicial, não calibrado
+min_rep_seconds = 0.4     # chute inicial, não calibrado
+extension_ref = 160       # elbow straight overhead  # chute inicial, não calibrado
+extension_ref_min_sets = 3
+view = "lateral"
+metrics = ["extension_gap", "trunk_swing"]
+
+[desenvolvimento.camera]
+side_max = 0.25           # chute inicial, não calibrado
+front_min = 0.7           # chute inicial, não calibrado
+
+[[desenvolvimento.rules]]
+key = "extensao_incompleta"
+metric = "extension_gap"
+above = 15                # chute inicial, não calibrado
+text = "Não esticou em cima: suba até os braços ficarem retos."
+priority = 2
+tip = "Estique os braços em cima."
+
+[[desenvolvimento.rules]]
+key = "tronco_balancando"
+metric = "trunk_swing"
+above = 12                # chute inicial, não calibrado
+text = "O tronco balançou ou foi para trás: contraia o abdômen; se precisar, use menos peso."
+priority = 3
+tip = "Tronco firme, sem arquear para trás; use menos peso se precisar."
+
+# --- Rows (bent-over barbell or dumbbells, one-arm, seated cable or band) ---
+
+[remada]
+name = "Remada"
+rules_version = 1
+joint = "elbow"
+starts = "extended"       # arm straight, weight down
+lift = "first"            # pulling is the effort
+track = "wrist"
+phases = ["puxada", "em cima", "volta"]
+min_travel = 30           # chute inicial, não calibrado
+min_rep_seconds = 0.4     # chute inicial, não calibrado
+extension_ref = 160       # chute inicial, não calibrado
+extension_ref_min_sets = 3
+view = "lateral"
+metrics = ["extension_gap", "trunk_swing"]
+
+[remada.camera]
+side_max = 0.25           # chute inicial, não calibrado
+front_min = 0.7           # chute inicial, não calibrado
+
+[[remada.rules]]
+key = "tronco_balancando"
+metric = "trunk_swing"
+above = 15                # chute inicial, não calibrado
+text = "O tronco balançou: deixe o tronco parado e puxe com as costas."
+priority = 3
+tip = "Tronco parado; puxe com as costas, não com o corpo."
+
+[[remada.rules]]
+key = "extensao_incompleta"
+metric = "extension_gap"
+above = 20                # chute inicial, não calibrado
+text = "Não esticou na volta: deixe o braço esticar antes de puxar de novo."
+priority = 2
+tip = "Estique o braço na volta de cada repetição."
+
+# --- Bench press (flat, incline, decline, close-grip, Smith; barbell or dumbbells) ---
+
+[supino]
+name = "Supino"
+rules_version = 1
+joint = "elbow"
+starts = "extended"       # arms straight up
+lift = "second"           # pushing up is the effort
+track = "wrist"
+phases = ["descida", "embaixo", "subida"]
+min_travel = 30           # chute inicial, não calibrado
+min_rep_seconds = 0.4     # chute inicial, não calibrado
+extension_ref = 160       # chute inicial, não calibrado
+extension_ref_min_sets = 3
+depth_ref = 90            # chute inicial, não calibrado
+view = "lateral"
+setup = "Celular de lado, na altura do banco, pegando o corpo inteiro."
+metrics = ["extension_gap", "flexion_gap"]
+
+[supino.camera]
+side_max = 0.25           # chute inicial, não calibrado
+front_min = 0.7           # chute inicial, não calibrado
+
+[[supino.rules]]
+key = "descida_curta"
+metric = "flexion_gap"
+above = 20                # chute inicial, não calibrado
+text = "Desceu pouco: leve o peso até perto do peito, com o cotovelo perto de 90°."
+priority = 3
+tip = "Desça até perto do peito."
+
+[[supino.rules]]
+key = "extensao_incompleta"
+metric = "extension_gap"
+above = 15                # chute inicial, não calibrado
+text = "Não esticou em cima: termine com os braços retos."
+priority = 2
+tip = "Estique os braços em cima."
+
+# --- Triceps pushdown (cable bar or rope) ---
+
+[triceps_polia]
+name = "Tríceps na polia"
+rules_version = 1
+joint = "elbow"
+starts = "flexed"         # forearm up
+lift = "first"            # pushing down is the effort
+track = "wrist"
+phases = ["descida", "embaixo", "volta"]
+min_travel = 30           # chute inicial, não calibrado
+min_rep_seconds = 0.4     # chute inicial, não calibrado
+extension_ref = 160       # chute inicial, não calibrado
+extension_ref_min_sets = 3
+view = "lateral"
+metrics = ["extension_gap", "shoulder_swing"]
+
+[triceps_polia.camera]
+side_max = 0.25           # chute inicial, não calibrado
+front_min = 0.7           # chute inicial, não calibrado
+
+[[triceps_polia.rules]]
+key = "extensao_incompleta"
+metric = "extension_gap"
+above = 15                # chute inicial, não calibrado
+text = "Não esticou embaixo: leve o cotovelo até o braço ficar reto."
+priority = 3
+tip = "Estique o cotovelo até o fim embaixo."
+
+[[triceps_polia.rules]]
+key = "ombro_ajudando"
+metric = "shoulder_swing"
+above = 25                # chute inicial, não calibrado
+text = "O ombro ajudou: deixe o cotovelo parado ao lado do corpo; só o antebraço se mexe."
+priority = 2
+tip = "Cotovelo parado ao lado do corpo."
 
 # Variants: the same movement done a certain way on purpose. Declared, never detected: the
 # person picks one before filming. They inherit everything from the base and only switch

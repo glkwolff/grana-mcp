@@ -65,7 +65,7 @@ def test_bad_arguments(labelled: None, tmp_path: Path) -> None:
     with pytest.raises(SystemExit, match="limite inválido"):
         ev.main(["--set", "ombro_ajudando=muito"])
     with pytest.raises(SystemExit, match="sem análise"):
-        ev.main(["--exercise", "supino"])
+        ev.main(["--exercise", "prancha"])
     with pytest.raises(SystemExit, match="não encontrado"):
         ev.main(["--db", str(tmp_path / "x.sqlite")])
 
@@ -74,3 +74,29 @@ def test_empty_database(capsys: pytest.CaptureFixture[str]) -> None:
     seed_people().close()
     ev.main([])
     assert "—" in capsys.readouterr().out
+
+
+def test_other_exercises_are_evaluated_from_their_own_metrics(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from tests.workout_moves import Move, frames
+
+    seed_people().close()
+    w = wt(actor="ana")
+    cases: list[tuple[dict[str, float], str]] = [
+        ({}, "boa"),
+        ({"sag": 0.35}, "ruim"),
+        ({"bottom": 125}, "ruim"),
+    ]
+    for knobs, label in cases:
+        m = Move("flexao", knobs=knobs)
+        sent = [[[round(v, 4) for v in p] for p in f] for f in frames(m) if f]
+        body = {"exercise": "flexao", "fps": m.fps, "width": m.width, "height": m.height,
+                "frames": sent}  # fmt: skip
+        w.label_set(w.analyze_set(body)["id"], label)
+    assert ev.main(["--exercise", "flexao"]) == 0
+    rows = {line.split()[0]: line.split()[1:] for line in capsys.readouterr().out.splitlines()[3:]}
+    # body_line and flexion_gap come from the JSON metrics (v26): each catches its bad set.
+    assert rows["quadril_fora_da_linha"][1:] == ["100%", "50%", "0%"]
+    assert rows["descida_curta"][1:] == ["100%", "50%", "0%"]
+    assert rows["qualquer"][1:] == ["100%", "100%", "0%"]

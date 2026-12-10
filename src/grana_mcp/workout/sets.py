@@ -11,7 +11,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from grana_mcp.store.db import now_utc
-from grana_mcp.workout import analysis
+from grana_mcp.workout import analysis, rules
 from grana_mcp.workout.store import WorkoutError
 
 LABELS = ("boa", "ruim", "roubei", "nao_sei")
@@ -22,6 +22,9 @@ PHASES = ("base_s", "ascent_s", "top_s", "descent_s", "ascent_deg", "descent_deg
 # Per-rep ruler (cm and m/s), informative only; null before v25 or when the video doesn't
 # allow it (no height, legs cut off, camera not from the side).
 RULER = analysis.RULER
+# The curl's metric columns (before v26 the only ones); every exercise's own metrics also go,
+# from v26, in workout_rep.metrics (JSON).
+LEGACY = ("extension_gap", "shoulder_swing", "trunk_swing")
 
 
 def save(
@@ -48,8 +51,8 @@ def save(
     conn.executemany(
         "INSERT INTO workout_rep (set_id, n, start_s, end_s, extension, flexion, extension_gap, "
         "shoulder_swing, trunk_swing, flags, base_s, ascent_s, top_s, descent_s, ascent_deg, "
-        "descent_deg, wrist_travel_cm, peak_velocity_ms) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "descent_deg, wrist_travel_cm, peak_velocity_ms, metrics) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
             (
                 set_id,
@@ -58,12 +61,11 @@ def save(
                 r["end"],
                 r["extension"],
                 r["flexion"],
-                r["extension_gap"],
-                r["shoulder_swing"],
-                r["trunk_swing"],
+                *(r.get(k) for k in LEGACY),
                 json.dumps(r["flags"]),
                 *(r.get(k) for k in PHASES),
                 *(r.get(k) for k in RULER),
+                json.dumps({k: r[k] for k in _metric_keys(result["exercise"]) if k in r}),
             )
             for r in result["reps"]
         ],
@@ -119,18 +121,34 @@ def label(conn: sqlite3.Connection, pid: str, set_id: int, value: str | None) ->
     conn.commit()
 
 
+def _metric_keys(exercise: str) -> list[str]:
+    ex = rules.get(exercise)
+    return list(ex["metrics"]) if ex else list(LEGACY)
+
+
 def reps(conn: sqlite3.Connection, set_id: int) -> list[dict[str, Any]]:
-    cols = ("n", "start", "end", "extension", "flexion", "extension_gap", "shoulder_swing",
-            "trunk_swing", *PHASES, *RULER)  # fmt: skip
+    """The set's reps: extension, flexion, the exercise's metrics (from the JSON since v26;
+    the curl's columns before), phases, ruler and flags."""
+    head = ("n", "start", "end", "extension", "flexion")
+    cols = (*head, *LEGACY, *PHASES, *RULER)
     out = []
     for row in conn.execute(
         "SELECT n, start_s, end_s, extension, flexion, extension_gap, shoulder_swing, "
         "trunk_swing, base_s, ascent_s, top_s, descent_s, ascent_deg, descent_deg, "
-        "wrist_travel_cm, peak_velocity_ms, flags "
+        "wrist_travel_cm, peak_velocity_ms, metrics, flags "
         "FROM workout_rep WHERE set_id = ? ORDER BY n",
         (set_id,),
     ):
-        out.append({**dict(zip(cols, row[:-1], strict=True)), "flags": json.loads(row[-1])})
+        values = dict(zip(cols, row[:-2], strict=True))
+        metrics = json.loads(row[-2]) if row[-2] else {k: values[k] for k in LEGACY}
+        out.append(
+            {
+                **{k: values[k] for k in head},
+                **metrics,
+                **{k: values[k] for k in (*PHASES, *RULER)},
+                "flags": json.loads(row[-1]),
+            }
+        )
     return out
 
 
