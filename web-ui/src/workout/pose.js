@@ -56,7 +56,7 @@ function seek(video, t) {
   });
 }
 
-function pick(result) {
+export function pick(result) {
   const all = result.landmarks?.[0];
   if (!all) return null;
   return KEEP.map((i) => {

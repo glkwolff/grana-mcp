@@ -225,6 +225,18 @@ def filming(exercise: str) -> dict[str, str]:
     return out
 
 
+def live(exercise: str) -> dict[str, Any]:
+    """What the phone needs to count reps during the set (web-ui/src/workout/livecount.js):
+    the same joint and thresholds the server uses."""
+    ex = exercises()[exercise]
+    return {
+        "joint": ex["joint"],
+        "starts": ex["starts"],
+        "min_travel": ex["min_travel"],
+        "min_rep_seconds": ex["min_rep_seconds"],
+    }
+
+
 def words(exercise: str) -> dict[str, Any]:
     """How the app talks about a set of ``exercise``: the phase names (first half, turn,
     second half), which of the halves is the effort, the point the ruler follows and the

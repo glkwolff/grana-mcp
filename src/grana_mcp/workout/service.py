@@ -498,6 +498,7 @@ class WorkoutTools:
                 key: {
                     "name": ex["name"],
                     **rules.filming(key),
+                    "live": rules.live(key),
                     "variants": [
                         {"key": v, "name": rules.exercises()[v]["name"]}
                         for v in rules.variants(key)

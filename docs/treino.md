@@ -160,6 +160,21 @@ Os testes (`tests/workout_moves.py`) geram cada movimento num boneco com as prop
 
 Testes: `tests/workout_synth.py` gera uma rosca sintética e as variantes. A correta não dispara alerta; cada uma destas dispara exatamente o seu: (a) pouca extensão, (b) ombro, (c) tronco. Também são cobertos o (d) vídeo em pé, quadros faltando, 30 fps, repetições rápidas, vídeo de frente e braço invisível.
 
+## Ao vivo: contar em voz alta durante a série
+
+Na tela de filmar, "📷 Ao vivo: contar em voz alta" abre a câmera em vez de pedir um vídeo (`web-ui/src/workout/Live.jsx`).
+
+1. "Começar" abre a câmera (traseira por padrão; dá para usar a da frente para ver a tela), carrega o detector e dá 5 s para a pessoa ficar em posição. Nesse tempo os quadros só desenham o esqueleto, não contam.
+2. Durante a série, o detector roda a 15 quadros por segundo e o contador do celular (`livecount.js`, sem DOM) fala cada repetição em voz alta (`speechSynthesis`, pt-BR) quando a articulação volta 75% do caminho até o início. A tela fica acesa (`wakeLock`, quando o navegador tem).
+3. "Terminei" fecha a câmera e manda os mesmos 12 pontos por quadro para `POST /api/workout/analyze`, como um vídeo filmado. **O resultado que vale (repetições, alertas, pontos, régua) é o do servidor**; a contagem falada é só para acompanhar. Limite de 2 min (1800 quadros), como no vídeo.
+4. A imagem da câmera não é gravada nem enviada. Não há vídeo para rever nem "vídeo com o desenho" numa série ao vivo; o resto do resultado é igual.
+
+O celular recebe do servidor a articulação e os limites de cada exercício (`page().analyses[ex].live`, de `rules.live`), então os dois contam pelo mesmo critério. `tests/test_workout_live.py` roda o `livecount.js` no node com as mesmas séries sintéticas que o servidor analisa (todas as análises, 15 e 30 fps, repetições rápidas, ruído) e exige o mesmo número de repetições; quando não há node, o teste é pulado.
+
+Correção falada (por exemplo "desça mais") ficou de fora de propósito: os limites dos alertas ainda são chute, e um aviso errado no meio da série atrapalha mais do que ajuda. Entra depois da calibração.
+
+**Não testado em aparelho nem em navegador:** o ambiente de desenvolvimento não tinha navegador. Itens a conferir no celular estão no roteiro (passo 18).
+
 ## Calibração dos alertas (Fase 6)
 
 Os limites dos alertas são chutes até haver séries reais rotuladas. Para medir:
@@ -207,3 +222,9 @@ Roteiro sugerido: filmar ~20 séries de rosca, metade certa e metade roubando de
    - elevação pélvica/ponte (celular no chão): subir pela metade → "Não subiu até o fim";
    - desenvolvimento, remada, supino e tríceps na polia: parar antes de esticar → "Não esticou…"; balançar o tronco (desenvolvimento e remada) ou levar o cotovelo para a frente (tríceps).
    Conferir também que as fases aparecem com os nomes do exercício (na flexão: descida, embaixo, subida) e que um plano feito antes desta versão ganhou o botão de filmar.
+18. Ao vivo: com um exercício com análise no plano de hoje, "filmar uma série" → "📷 Ao vivo". Conferir no iPhone (Safari e app instalado) e no Android (Chrome):
+   - o navegador pede a câmera; recusando, aparece o aviso para liberar nas configurações;
+   - "Começar": a câmera abre com o esqueleto por cima, a voz diz "Fique em posição", "3, 2, 1, vai", e a tela não apaga;
+   - durante a série, cada repetição é falada e o número grande sobe; com a câmera da frente, a tela fica visível;
+   - "Terminei": "Analisando" e o resultado aparece (repetições, alertas, fases, régua), sem vídeo para rever; o número de repetições do resultado bate com o falado;
+   - o desempenho: se o esqueleto atrasar muito ou o celular esquentar, anotar o aparelho (é o mesmo detector "lite" da análise de vídeo).
