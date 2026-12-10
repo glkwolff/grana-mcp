@@ -376,7 +376,7 @@ export function FilmSet({ pose, exercise, name, filming, post, onDone, onClose, 
               </label>
               {filming?.live && liveSupported() && (
                 <button class="wide live-button" onClick={() => { setError(""); setStep("live"); }}>
-                  📷 Ao vivo: contar em voz alta
+                  <span aria-hidden="true">●</span> Ao vivo: contar e corrigir na hora
                 </button>
               )}
             </>
@@ -386,7 +386,7 @@ export function FilmSet({ pose, exercise, name, filming, post, onDone, onClose, 
         </>
       )}
       {step === "live" && (
-        <LiveSet pose={pose} cfg={filming.live} exercise={chosen} post={post} onFrames={sendLive} onCancel={() => setStep("intro")} />
+        <LiveSet pose={pose} cfg={filming.live} exercise={chosen} name={name} post={post} onFrames={sendLive} onCancel={() => setStep("intro")} />
       )}
       {step === "working" && (
         <div>

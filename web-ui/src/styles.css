@@ -382,20 +382,62 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .file-button { display: block; text-align: center; cursor: pointer; }
 .film-video { position: relative; margin: 8px 0; }
 .film-video video { width: 100%; height: auto; display: block; border-radius: 8px; }
-/* "Ao vivo": the camera with the skeleton and the rep count drawn big over it. */
-.live-video { overflow: hidden; border-radius: 8px; }
-.live-video video { background: #000; min-height: 200px; }
-.live-big { position: absolute; top: 8px; right: 12px; font-size: 64px; font-weight: 700; line-height: 1;
-  color: #fff; text-shadow: 0 2px 8px rgba(0, 0, 0, .7); font-variant-numeric: tabular-nums; pointer-events: none; }
-.live-button { margin-top: 8px; }
-.live-seen { position: absolute; left: 8px; bottom: 8px; padding: 2px 8px; border-radius: 999px; font-size: 13px;
-  color: #fff; background: rgba(0, 0, 0, .55); pointer-events: none; }
-.live-seen.ok { box-shadow: inset 0 0 0 2px #2fbf71; } .live-seen.bad { box-shadow: inset 0 0 0 2px #e5484d; }
-.live-status { margin: 4px 0 8px; }
-.live-reps { margin: 4px 0; padding-left: 0; list-style: none; max-height: 40vh; overflow-y: auto; }
-.live-reps li { padding: 6px 8px; border-radius: 8px; margin-bottom: 4px; background: var(--surface-2); }
-.live-reps li:first-child { font-size: 17px; }
-.live-reps li.ok strong { color: var(--ok); } .live-reps li.flag strong { color: var(--over); }
+/* "Ao vivo" ------------------------------------------------------------------------------ */
+.live-button { margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 12px; border-radius: var(--radius-s); border: 1.5px solid var(--accent); background: transparent;
+  color: var(--accent); font-weight: 700; }
+/* Before starting: the choices, in the card. */
+.live-setup { display: grid; gap: 14px; padding-top: 4px; }
+.live-lead { margin: 0; font-weight: 600; }
+.seg-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.seg-label { color: var(--muted); font-size: 14px; }
+.seg { display: inline-flex; background: var(--surface-2); border-radius: 999px; padding: 3px; }
+.seg button { border: 0; background: transparent; padding: 7px 14px; border-radius: 999px; font-size: 14px; color: var(--muted); }
+.seg button.on { background: var(--surface); color: var(--ink); font-weight: 700; box-shadow: var(--shadow); }
+.live-tips { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14px; display: grid; gap: 4px; }
+.live-back { justify-self: center; }
+/* During the set: full screen over the app. */
+.live-screen { position: fixed; inset: 0; z-index: 1000; background: #000; color: #fff;
+  display: grid; grid-template-rows: auto 1fr auto; }
+.live-screen.hidden { display: none; }
+.live-stage { position: absolute; inset: 0; }
+.live-stage video, .live-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.live-stage.mirror video, .live-stage.mirror canvas { transform: scaleX(-1); }
+.live-top { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 10px) 16px 10px; background: linear-gradient(rgb(0 0 0 / 65%), transparent); }
+.live-title { font-weight: 700; font-size: 16px; text-shadow: 0 1px 4px rgb(0 0 0 / 60%); }
+.live-close { width: 40px; height: 40px; border-radius: 999px; border: 0; background: rgb(255 255 255 / 16%);
+  color: #fff; font-size: 18px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.live-pill { position: absolute; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 62px);
+  display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 600;
+  background: rgb(0 0 0 / 55%); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); white-space: nowrap;
+  max-width: calc(100% - 32px); overflow: hidden; text-overflow: ellipsis; }
+.live-pill .dot { width: 9px; height: 9px; border-radius: 999px; flex: none; }
+.live-pill.ok .dot { background: #4cc48a; box-shadow: 0 0 0 4px rgb(76 196 138 / 25%); }
+.live-pill.bad .dot { background: #ff7a66; box-shadow: 0 0 0 4px rgb(255 122 102 / 25%); }
+.live-pill.warn .dot { background: #e6b24a; }
+.live-pill.bad, .live-pill.warn { white-space: normal; text-align: center; }
+.live-center { position: relative; align-self: center; justify-self: center; text-align: center; pointer-events: none; }
+.live-count { font-size: clamp(96px, 32vw, 180px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
+  text-shadow: 0 4px 24px rgb(0 0 0 / 55%); }
+.live-msg { margin: 6px 0 0; font-size: 17px; font-weight: 600; text-shadow: 0 1px 6px rgb(0 0 0 / 70%); }
+.live-angle { opacity: .8; font-weight: 500; }
+.live-bottom { position: relative; display: grid; gap: 10px;
+  padding: 28px 16px calc(env(safe-area-inset-bottom) + 16px); background: linear-gradient(transparent, rgb(0 0 0 / 78%) 30%); }
+.live-last { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; font-size: 16px;
+  font-weight: 600; line-height: 1.35; background: rgb(255 255 255 / 12%); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.live-last.ok { box-shadow: inset 4px 0 0 #4cc48a; }
+.live-last.flag { box-shadow: inset 4px 0 0 #ff7a66; }
+.live-last.wait { font-weight: 500; opacity: .85; font-size: 15px; }
+.live-last-n { flex: none; width: 34px; height: 34px; border-radius: 999px; display: grid; place-items: center;
+  font-weight: 800; background: rgb(255 255 255 / 18%); }
+.live-last.ok .live-last-n { background: #4cc48a; color: #08130d; }
+.live-last.flag .live-last-n { background: #ff7a66; color: #1a0703; }
+.live-dots { display: flex; flex-wrap: wrap; gap: 6px; }
+.live-dots span { width: 26px; height: 26px; border-radius: 999px; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.live-dots .ok { background: rgb(76 196 138 / 85%); color: #08130d; }
+.live-dots .flag { background: rgb(255 122 102 / 90%); color: #1a0703; }
+.live-done { padding: 16px; font-size: 17px; }
 .film-video canvas { position: absolute; inset: 0; pointer-events: none; }
 .set-result .reps { padding-left: 20px; margin: 6px 0; }
 .set-result .reps li { margin: 2px 0; }

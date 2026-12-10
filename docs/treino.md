@@ -164,8 +164,12 @@ Testes: `tests/workout_synth.py` gera uma rosca sintética e as variantes. A cor
 
 Na tela de filmar, "📷 Ao vivo: contar em voz alta" abre a câmera em vez de pedir um vídeo (`web-ui/src/workout/Live.jsx`).
 
-1. "Começar" abre a câmera (traseira por padrão; dá para usar a da frente para ver a tela), carrega o detector e dá 5 s para a pessoa ficar em posição. Nesse tempo os quadros só desenham o esqueleto, não contam.
-2. Durante a série, o detector roda a 15 quadros por segundo e o contador do celular (`livecount.js`, sem DOM) fala cada repetição em voz alta (`speechSynthesis`, pt-BR) quando a articulação volta 75% do caminho até o início. A tela fica acesa (`wakeLock`, quando o navegador tem).
+1. Antes de começar, a pessoa escolhe a **câmera** (frontal, o padrão, para ver a tela; ou traseira) e o **som**:
+   - **bipe** (padrão): um bipe agudo por repetição e um bipe duplo grave quando ela tem alerta;
+   - **voz**: os números falados, com a melhor voz em português que o aparelho oferece ao navegador (a voz do sistema; não dá para escolher uma voz melhor pelo site);
+   - **mudo**.
+   As escolhas ficam guardadas no celular (`localStorage`, só conveniência).
+2. "Começar" abre a série em **tela cheia**: a câmera inteira (espelhada na frontal), o esqueleto, o número grande de repetições, "te vejo"/"não estou vendo o seu cotovelo" no topo e, embaixo, a última repetição com ✓ ou o texto do alerta, as anteriores em bolinhas verdes ou vermelhas e o botão "Terminei". Há 5 s para ficar em posição; nesse tempo os quadros só desenham o esqueleto, não contam. O detector roda a 15 quadros por segundo e o contador do celular (`livecount.js`, sem DOM) conta quando a articulação volta 75% do caminho até o início. A tela fica acesa (`wakeLock`, quando o navegador tem).
 3. **Na tela, durante a série:**
    - "✓ te vejo" ou "não vejo o cotovelo/joelho/quadril" (os três pontos da articulação nos últimos ~0,5 s), já na contagem regressiva, para a pessoa ajustar o celular;
    - o ângulo da articulação agora;
