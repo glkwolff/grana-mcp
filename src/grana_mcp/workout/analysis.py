@@ -1,6 +1,9 @@
-"""Analysis of one filmed set from the landmarks the phone sent: which arm, how many reps and,
+"""Analysis of one filmed set from the landmarks the phone sent: which side, how many reps and,
 per rep, the metrics and the flags. Pure (no database, no network, no LLM). The landmarks are
 used here and dropped: only the per-rep metrics leave this module.
+
+Each exercise (exercises.toml) says which joint angle counts the reps (elbow, knee or hip),
+whether a rep starts straight or bent, which half is the effort and what is measured.
 
 Each frame is None (no pose) or 12 [x, y, visibility] triples, normalized to the video size,
 in the order of web-ui/src/workout/pose.js KEEP: shoulders, elbows, wrists, hips, knees,
@@ -14,12 +17,13 @@ import math
 import statistics
 from typing import Any, TypeGuard
 
-from grana_mcp.workout import geometry, rules, smooth
+from grana_mcp.workout import measures, rules, smooth
 from grana_mcp.workout.reps import find_reps
 
 LANDMARKS = 12
 SHOULDER, ELBOW, WRIST, HIP = (0, 1), (2, 3), (4, 5), (6, 7)  # (left, right)
 KNEE, ANKLE = (8, 9), (10, 11)
+TRACK_POINTS = {"wrist": WRIST, "shoulder": SHOULDER, "hip": HIP}
 SIDES = ("esquerdo", "direito")
 VISIBLE = 0.5  # landmarks below this visibility are treated as missing
 MAX_GAP_S = 0.3  # gaps up to this long are interpolated
@@ -40,20 +44,21 @@ def _visible(frame: Frame, idx: tuple[int, ...]) -> bool:
     return frame is not None and all(frame[i][2] >= VISIBLE for i in idx)
 
 
-def _side(frames: list[Frame]) -> int:
+def _side(frames: list[Frame], joint: str = "elbow") -> int:
+    """The side whose ``joint`` (its three points) the detector saw best."""
     seen = [f for f in frames if f is not None]
     if not seen:
         raise AnalysisError("Não encontrei ninguém no vídeo. Filme com o corpo inteiro no quadro.")
+    points = [measures.LANDMARKS[p] for p in measures.SIGNALS[joint].points]
 
     def vis(s: int) -> float:
-        return statistics.fmean(
-            statistics.fmean(f[j[s]][2] for j in (SHOULDER, ELBOW, WRIST)) for f in seen
-        )
+        return statistics.fmean(statistics.fmean(f[j[s]][2] for j in points) for f in seen)
 
     side = 0 if vis(0) >= vis(1) else 1
     if vis(side) < VISIBLE:
         raise AnalysisError(
-            "Não deu para ver o braço. Filme de lado, com o corpo inteiro no quadro e boa luz."
+            f"Não deu para ver {rules.JOINT_NOUNS[joint]}. Filme de lado, com o corpo inteiro "
+            "no quadro e boa luz."
         )
     return side
 
@@ -85,31 +90,29 @@ def camera_problem(ex: dict[str, Any], ratio: float | None) -> str | None:
     if cam["side_max"] <= ratio < cam["front_min"]:
         return f"Parece que o celular ficou na diagonal. Deixe bem {where} e grave de novo."
     if view == "lateral" and ratio >= cam["front_min"]:
-        return "Filme de lado: de frente não dá para ver o quanto o braço dobra e estica."
+        noun = rules.JOINT_NOUNS[ex.get("joint", "elbow")]
+        return f"Filme de lado: de frente não dá para ver o quanto {noun} dobra e estica."
     if view != "lateral" and ratio < cam["side_max"]:
         return f"Filme {where}: de lado não dá para ver esse movimento."
     return None
 
 
-def _signals(
-    frames: list[Frame], side: int, w: int, h: int
-) -> tuple[smooth.Signal, smooth.Signal, smooth.Signal]:
-    """Per frame: elbow angle, upper arm vs trunk (at the shoulder) and trunk tilt."""
-    sh, el, wr, hip = SHOULDER[side], ELBOW[side], WRIST[side], HIP[side]
-    elbow: smooth.Signal = []
-    arm: smooth.Signal = []
-    trunk: smooth.Signal = []
+def _signals(frames: list[Frame], side: int, w: int, h: int) -> dict[str, smooth.Signal]:
+    """Every signal of workout/measures.py per frame, from the analysed side's visible
+    points."""
+    per_frame: list[measures.Points | None] = []
     for f in frames:
-        if f is None or not _visible(f, (sh, el, wr, hip)):
-            elbow.append(None)
-            arm.append(None)
-            trunk.append(None)
+        if f is None:
+            per_frame.append(None)
             continue
-        s, e, x, p = (_px(f, i, w, h) for i in (sh, el, wr, hip))
-        elbow.append(geometry.joint_angle(s, e, x))
-        arm.append(geometry.joint_angle(e, s, p))
-        trunk.append(geometry.tilt(p, s))
-    return elbow, arm, trunk
+        per_frame.append(
+            {
+                name: _px(f, idx[side], w, h)
+                for name, idx in measures.LANDMARKS.items()
+                if f[idx[side]][2] >= VISIBLE
+            }
+        )
+    return measures.compute_signals(per_frame)
 
 
 def _span(values: smooth.Signal, a: int, b: int) -> list[float]:
@@ -201,15 +204,15 @@ def _ruler_scale(
     return statistics.median(scales)
 
 
-def _wrist_track(
-    frames: list[Frame], side: int, w: int, h: int, gap: int, window: int
+def _track(
+    frames: list[Frame], point: int, w: int, h: int, gap: int, window: int
 ) -> tuple[smooth.Signal, smooth.Signal]:
-    """The wrist position in pixels, gap-filled and smoothed like the angles."""
+    """One landmark's position in pixels, gap-filled and smoothed like the angles."""
     xs: smooth.Signal = []
     ys: smooth.Signal = []
     for f in frames:
-        if f is not None and _visible(f, (WRIST[side],)):
-            x, y = _px(f, WRIST[side], w, h)
+        if f is not None and _visible(f, (point,)):
+            x, y = _px(f, point, w, h)
             xs.append(x)
             ys.append(y)
         else:
@@ -222,8 +225,9 @@ def _wrist_track(
 def ruler(
     xs: smooth.Signal, ys: smooth.Signal, start: int, top: int, fps: float, px_per_cm: float | None
 ) -> dict[str, float | None]:
-    """One rep's lift (from ``start``, arm straight, to ``top``, most flexed): how far the
-    wrist went, in cm (straight line), and its peak speed on the way up, in m/s."""
+    """One rep's effort half (frames ``start`` to ``top``): how far the tracked point went, in
+    cm (straight line), and its peak speed then, in m/s. Stored as wrist_travel_cm whatever
+    the point (exercises.toml ``track``: wrist, shoulder or hip)."""
     empty: dict[str, float | None] = dict.fromkeys(RULER)
     if not px_per_cm or top <= start:
         return empty
@@ -265,59 +269,53 @@ def analyze(
     ex = rules.get(exercise)
     if ex is None:
         raise AnalysisError("exercício sem análise de vídeo")
-    side = _side(frames)
+    joint, flexed_start = str(ex["joint"]), ex["starts"] == "flexed"
+    side = _side(frames, joint)
     camera = camera_ratio(frames, width, height)
     problem = camera_problem(ex, camera)
     if problem:
         raise AnalysisError(problem)
-    elbow, arm, trunk = _signals(frames, side, width, height)
-    missing = sum(v is None for v in elbow) / len(elbow)
+    raw = _signals(frames, side, width, height)
+    missing = sum(v is None for v in raw[joint]) / len(frames)
     if missing > MAX_MISSING:
+        noun = rules.JOINT_NOUNS[joint]
         raise AnalysisError(
-            f"O braço sumiu em {round(100 * missing)}% do vídeo. Filme de lado, com o corpo "
-            "inteiro no quadro e boa luz."
+            f"{noun[0].upper()}{noun[1:]} sumiu em {round(100 * missing)}% do vídeo. Filme de "
+            "lado, com o corpo inteiro no quadro e boa luz."
         )
     gap = max(1, round(MAX_GAP_S * fps))
     window = max(1, round(SMOOTH_S * fps)) | 1  # odd
-    elbow, arm, trunk = (
-        smooth.moving_average(smooth.fill_gaps(s, gap), window) for s in (elbow, arm, trunk)
-    )
+    sig = {k: smooth.moving_average(smooth.fill_gaps(v, gap), window) for k, v in raw.items()}
+    angle = sig[joint]
+    # Reps are found as max -> min -> max; an exercise that starts bent is read upside down.
+    counted: smooth.Signal = [None if v is None else -v for v in angle] if flexed_start else angle
     scale = _ruler_scale(
         frames, side, width, height, person_cm, camera, float(ex["camera"]["side_max"])
     )
-    wrist_x, wrist_y = _wrist_track(frames, side, width, height, gap, window)
+    track_x, track_y = _track(frames, TRACK_POINTS[ex["track"]][side], width, height, gap, window)
     min_frames = math.ceil(ex["min_rep_seconds"] * fps)
     found = []
-    for a, b in smooth.segments(elbow):
-        part = [v for v in elbow[a:b] if v is not None]
+    for a, b in smooth.segments(counted):
+        part = [v for v in counted[a:b] if v is not None]
         found += [
             (r.start + a, r.bottom + a, r.end + a)
             for r in find_reps(part, ex["min_travel"], min_frames)
         ]
     if not found:
         raise AnalysisError(
-            "Não encontrei repetições da rosca nesse vídeo. Filme de lado, a série inteira, "
-            "com o braço visível."
+            f"Não encontrei repetições de {str(ex['name']).lower()} nesse vídeo. Filme "
+            f"{rules.VIEW_WORDS[ex['view']]}, a série inteira, com {rules.JOINT_NOUNS[joint]} "
+            "visível."
         )
     ref = extension_ref if extension_ref is not None else float(ex["extension_ref"])
     reps = []
-    for n, (start, bottom, end) in enumerate(found, 1):
-        ext, flex = elbow[end], elbow[bottom]
-        rep_angles = [v for v in elbow[start : end + 1] if v is not None]
-        if ext is None or flex is None or len(rep_angles) != end - start + 1:
+    for n, (start, turn, end) in enumerate(found, 1):
+        rep_values = [v for v in counted[start : end + 1] if v is not None]
+        if len(rep_values) != end - start + 1:
             continue  # turning points and reps always lie inside a segment without gaps
-        phase = phases(rep_angles, 0, bottom - start, end - start, fps)
-        arm_span, trunk_span = _span(arm, start, end), _span(trunk, start, end)
-        arm_start = arm[start]
-        metrics: dict[str, float | None] = {
-            "extension": ext,
-            "flexion": flex,
-            "extension_gap": ref - ext,
-            "shoulder_swing": max(arm_span) - arm_start
-            if arm_span and arm_start is not None
-            else None,
-            "trunk_swing": max(trunk_span) - min(trunk_span) if trunk_span else None,
-        }
+        straight, bent = (turn, end) if flexed_start else (end, turn)
+        metrics = measures.rep_metrics(measures.Rep(sig, start, end, straight, bent, ref, ex))
+        lift = (start, turn) if ex["lift"] == "first" else (turn, end)
         reps.append(
             {
                 "n": n,
@@ -325,8 +323,8 @@ def analyze(
                 "end": round(end / fps, 2),
                 **{k: None if v is None else round(v, 1) for k, v in metrics.items()},
                 "flags": rules.flags(metrics, ex["rules"]),
-                **phase,
-                **ruler(wrist_x, wrist_y, start, bottom, fps, scale),
+                **phases(rep_values, 0, turn - start, end - start, fps),
+                **ruler(track_x, track_y, *lift, fps, scale),
             }
         )
     return {
@@ -339,7 +337,7 @@ def analyze(
         "extension_ref": round(ref, 1),
         "reps": reps,
         "velocity_loss_pct": velocity_loss(reps),
-        "series": series(elbow, fps),
+        "series": series(angle, fps),
     }
 
 

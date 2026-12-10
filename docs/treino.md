@@ -75,9 +75,39 @@ grana-mcp web modelo-treino
 
 Os arquivos ficam em `<pasta de dados>/workout-model/` (fora do git e do pacote) e o app os serve ao celular em `/workout-model/...`. Sem eles, a aba avisa o que rodar. A tela escondida `#treino-teste` mede o desempenho no aparelho: veja [treino-spike.md](treino-spike.md).
 
-## Filmar uma série: análise da rosca (Fases 4 e 5)
+## Filmar uma série: análise por vídeo (Fases 4 e 5, ampliada para mais exercícios)
 
-No card "Hoje", um exercício do plano com análise (por enquanto só a rosca com halteres, `rosca_halter`) mostra "🎥 filmar uma série".
+No card "Hoje", um exercício do plano com análise mostra "🎥 filmar uma série". O catálogo (`catalog.json`, campo `analysis`) diz qual análise cada exercício usa, e o plano lê isso na hora: um plano salvo antes de uma análise existir passa a ter o botão sem precisar ser refeito.
+
+| Análise (`exercises.toml`) | Exercícios do catálogo | Conta pelo | Alertas (todos chute inicial) |
+|---|---|---|---|
+| `rosca_halter` | rosca com halteres, alternada, martelo, direta com barra, barra W, na polia, martelo na corda, Zottman | cotovelo | extensão incompleta, ombro ajudando, tronco balançando |
+| `flexao` | flexão de braço, fechada, inclinada, com pés elevados | cotovelo | descida curta (cotovelo > 110°), quadril fora da linha (> 15°), não esticou em cima |
+| `agachamento` | livre, com barra, goblet, com halteres, frontal, Smith, com elástico, sumô | joelho | agachou pouco (coxa > 20° acima da horizontal), tronco inclinado (> 55°), não terminou de subir |
+| `terra_romeno` | terra romeno com barra, stiff com barra, stiff com halteres | quadril | joelho dobrando (> 40°), não terminou de subir |
+| `elevacao_pelvica` | elevação pélvica com barra, ponte de glúteo com barra, ponte unilateral | quadril | subiu pouco (quadril abaixo de 155° em cima) |
+| `desenvolvimento` | com halteres, militar em pé, sentado com barra, kettlebells, elástico, máquina | cotovelo | não esticou em cima, tronco balançando (> 12°) |
+| `remada` | curvada com barra ou halteres, serrote, unilateral com kettlebell, remada baixa | cotovelo | tronco balançando (> 15°), não esticou na volta |
+| `supino` | reto, inclinado e declinado (barra ou halteres), fechado, Smith | cotovelo | descida curta, não esticou em cima |
+| `triceps_polia` | tríceps na polia com corda ou barra | cotovelo | não esticou embaixo, ombro ajudando |
+
+Ficaram de fora, por não serem um "dobra e estica" que dê para ler de lado com 12 pontos: prancha e outros isométricos, abdominais, elevações laterais e frontais, puxadas e barra fixa (o braço fica acima da cabeça e de frente), afundo e búlgaro (duas pernas trabalhando diferente), máquinas.
+
+**Como cada exercício é lido** (cabeçalho do `exercises.toml`): a articulação que conta (`joint`), se a repetição começa esticada ou dobrada (`starts`), qual metade é o esforço (`lift`, que a régua mede), o ponto que a régua acompanha (`track`), os nomes das fases no app (`phases`) e as medidas (`metrics`). O arquivo é conferido ao carregar: uma regra só usa medida declarada, e uma medida exige as configurações de que precisa (por exemplo, `flexion_gap` exige `depth_ref`).
+
+### Como acrescentar um exercício ou uma medida
+
+Nenhum exercício tem código próprio. Tudo o que a análise sabe medir está num registro só, `workout/measures.py`:
+- **sinais** (`@signal`): um valor por quadro, calculado a partir de pontos nomeados do lado analisado. Os que contam repetições são marcados `joint=True` (cotovelo, joelho, quadril). Os outros: braço em relação ao tronco, inclinação do tronco, linha ombro-quadril-tornozelo, ângulo da coxa.
+- **medidas** (`@metric`): um valor por repetição, calculado dos sinais (`Rep.at`, `Rep.span`), com o texto da unidade que vai para o relatório escrito e as configurações que o exercício precisa declarar.
+
+As regras (`rules.METRICS`, `rules.JOINTS`), a análise e o relatório leem esse registro.
+
+- **Exercício novo com o que já existe** (o caso comum): um bloco em `exercises.toml` (articulação, medidas, limites e textos), o campo `analysis` nos exercícios do `catalog.json` que usam essa análise, e uma pose em `tests/workout_moves.py` com um "defeito" por regra. Não muda nenhum `.py` de `src/`; o teste `test_every_rule_has_a_fault_test` cobra a pose.
+- **Medida nova:** um `@metric` em `measures.py` (e um `@signal`, se precisar de um sinal novo). Ela aparece sozinha nas regras, no relatório e na calibração (`workout_eval.py`), e fica guardada no JSON por repetição, sem migration.
+- **Ponto do corpo novo** (por exemplo, a cabeça): exige mudar `pose.js` (`KEEP`), `LANDMARKS` em `measures.py` e a validação de `analysis.validate`. É a única mudança que não é só um registro.
+
+Os testes (`tests/workout_moves.py`) geram cada movimento num boneco com as proporções do Winter, com um "defeito" para cada alerta: a série limpa não dispara nada e cada defeito dispara só o seu. `tests/test_workout_measures.py` confere o registro: nomes únicos, toda medida usada por algum exercício e um exercício novo declarado só em TOML.
 
 1. **No celular:** o detector de pose roda sobre o vídeo (lite, CPU, 15 quadros por segundo) e guarda 12 pontos do corpo por quadro (ombros, cotovelos, punhos, quadris, joelhos e tornozelos). O vídeo não é enviado.
 2. **`POST /api/workout/analyze`** recebe só `{exercise, fps, width, height, frames}`. O corpo tem limite de 1 MB, conferido antes de ler o JSON e de novo durante a leitura. A validação é estrita e todos os erros são 400 em pt-BR.
@@ -86,8 +116,8 @@ No card "Hoje", um exercício do plano com análise (por enquanto só a rosca co
    - recusa vídeo filmado de frente (ombros afastados demais em relação ao tronco);
    - recusa vídeo em que o braço some em mais de 30% dos quadros;
    - interpola falhas de até 0,3 s e suaviza;
-   - conta as repetições pelo ângulo do cotovelo, que precisa variar ≥ 30° e durar ≥ 0,4 s;
-   - mede três coisas: a extensão no fim, o quanto o braço sai do lado do tronco e o quanto o tronco balança.
+   - conta as repetições pelo ângulo da articulação do exercício, que precisa variar ≥ `min_travel` (30° na maioria) e durar ≥ `min_rep_seconds`;
+   - mede a extensão e a flexão da articulação e as medidas do exercício (`analysis.rep_metrics`): na rosca, a extensão no fim, o quanto o braço sai do lado do tronco e o quanto o tronco balança.
    - **Câmera:** cada exercício declara onde o celular fica (`view`: `lateral`, `frontal` ou `costas`), e a instrução de filmagem vem daí. A análise mede a mediana do clipe da distância horizontal entre os ombros dividida pelo comprimento do tronco: perto de 0 é de lado, alto é de frente ou de costas, e no meio é diagonal. Os limites ficam em `[rosca_halter.camera]` (`side_max = 0.25`, `front_min = 0.7`), ambos chute inicial, não calibrado. Um exercício `lateral` recusa a diagonal ("Parece que o celular ficou na diagonal. Deixe bem de lado e grave de novo.") e a frente; um `frontal` ou `costas` recusa o lado e a diagonal.
 4. **Alertas** (`workout/exercises.toml`, `rules_version = 1`). **Todos os limites são chute inicial, não calibrado:**
 
@@ -98,7 +128,7 @@ No card "Hoje", um exercício do plano com análise (por enquanto só a rosca co
 | `tronco_balancando` | a inclinação do tronco varia mais de 10° durante a repetição |
 
    - **Variantes declaradas:** um movimento feito de um jeito de propósito, por exemplo a `rosca_halter_roubada`. A variante herda tudo da rosca e desliga regras (`ignores`); não pode mudar limites, e a herança tem um nível só, conferido ao carregar o TOML. A pessoa escolhe a variante antes de filmar ("Como vai ser a série?"). A variante nunca é detectada sozinha. Para o plano e para o bônus, ela conta como a rosca. Com o `CLEAN_POINTS` ligado, as regras ignoradas simplesmente não contam. A referência de extensão é por exercício gravado: a variante não usa as séries "boa" da rosca normal.
-5. **O que fica guardado:** a série (dia, lado, quadros, % faltando, referência usada, se era do plano, rótulo) e, por repetição, as medidas e os alertas (`workout_set`, `workout_rep`, migration 0023). Desde a migration 0024, também as fases de cada repetição e o relatório escrito, quando pedido.
+5. **O que fica guardado:** a série (dia, lado, quadros, % faltando, referência usada, se era do plano, rótulo) e, por repetição, as medidas e os alertas (`workout_set`, `workout_rep`, migration 0023). Desde a migration 0024, também as fases de cada repetição e o relatório escrito, quando pedido. Desde a 0026, as medidas de cada exercício vão num JSON por repetição (`workout_rep.metrics`); as colunas da rosca continuam preenchidas, e `scripts/workout_eval.py --exercise <análise>` lê as duas.
    - Os pontos do corpo são descartados depois da análise; não existe coluna para eles e os logs têm só contagens e ids.
    - Um teste procura um valor-sentinela em todas as tabelas, no arquivo do banco e nos logs.
 6. **Quem vê:** só a própria pessoa ("Minhas séries filmadas", "só você vê").
@@ -170,3 +200,10 @@ Roteiro sugerido: filmar ~20 séries de rosca, metade certa e metade roubando de
 14. "explicar no chat": o chat abre com o resumo no campo, **sem enviar**. Enviar e conferir que a resposta usa os números do resumo.
 15. "gravar o vídeo com o desenho" no Android (Chrome) e no iPhone (Safari): o vídeo baixado deve tocar na galeria, com o esqueleto e o gráfico. Se o iPhone não gravar, a opção deve ser escondida lá.
 16. Régua (C1): com a altura no perfil da dieta ("minha altura é 1,75"), filmar de lado com o corpo inteiro, até os pés. Cada repetição deve mostrar "punho subiu ~40 cm · pico ~0,8 m/s" (valores típicos de uma rosca; conferir com uma fita métrica que os cm fazem sentido) e, abaixo, a queda de velocidade. Repetir com os pés fora do quadro: as medidas somem e aparece o aviso para filmar o corpo inteiro, sem erro. Os alertas e os pontos devem ser os mesmos com ou sem a régua.
+17. Análises novas: com cada exercício abaixo no plano de hoje, filmar uma série certa e uma errando de propósito, e rotular as duas. Conferir o número de repetições, que a série certa não tem alerta e que a errada mostra o alerta esperado:
+   - flexão (celular no chão, de lado): descer só até a metade → "Desceu pouco"; deixar o quadril cair → "O quadril saiu da linha";
+   - agachamento: descer pouco → "Desceu pouco"; inclinar muito o tronco → "O tronco inclinou muito";
+   - terra romeno/stiff: dobrar o joelho como num agachamento → "O joelho dobrou demais";
+   - elevação pélvica/ponte (celular no chão): subir pela metade → "Não subiu até o fim";
+   - desenvolvimento, remada, supino e tríceps na polia: parar antes de esticar → "Não esticou…"; balançar o tronco (desenvolvimento e remada) ou levar o cotovelo para a frente (tríceps).
+   Conferir também que as fases aparecem com os nomes do exercício (na flexão: descida, embaixo, subida) e que um plano feito antes desta versão ganhou o botão de filmar.

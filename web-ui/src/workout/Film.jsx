@@ -12,6 +12,10 @@ const MAX_SECONDS = 62;
 const BONES = [[0, 1], [0, 2], [2, 4], [1, 3], [3, 5], [0, 6], [1, 7], [6, 7], [6, 8], [8, 10], [7, 9], [9, 11]];
 const round = (v) => Math.round(v * 10000) / 10000;
 const sec = (v) => `${v.toFixed(1).replace(".", ",")} s`;
+// How the app names a set's phases and its effort half (server: rules.words). Sets of an
+// exercise without words read like a curl.
+const CURL_WORDS = { phases: ["subida", "topo", "descida"], lift: 0, track: "punho", angle: "Ângulo do cotovelo" };
+export const wordsOf = (set) => set?.words || CURL_WORDS;
 
 export const LABELS = [
   ["boa", "boa"],
@@ -33,6 +37,9 @@ export function LabelButtons({ set, onLabel, busy }) {
 }
 
 export function SetResult({ set, calibrating }) {
+  const w = wordsOf(set);
+  const [first, turn, second] = w.phases;
+  const lift = w.phases[w.lift];
   return (
     <div class="set-result">
       <p><strong>{set.reps.length} repetições</strong>
@@ -45,10 +52,10 @@ export function SetResult({ set, calibrating }) {
             <span class="muted">{r.start.toFixed(1).replace(".", ",")}–{r.end.toFixed(1).replace(".", ",")} s</span>
             {r.flags.length ? r.flags.map((f) => <span key={f.key} class="flag"> {f.text}</span>) : <span> ✓</span>}
             {r.ascent_s != null && (
-              <span class="muted phases"> · subida {sec(r.ascent_s)} · topo {sec(r.top_s)} · descida {sec(r.descent_s)}</span>
+              <span class="muted phases"> · {first} {sec(r.ascent_s)} · {turn} {sec(r.top_s)} · {second} {sec(r.descent_s)}</span>
             )}
             {r.wrist_travel_cm != null && (
-              <span class="muted ruler"> · punho subiu {num(r.wrist_travel_cm)} cm · pico {num(r.peak_velocity_ms, 2)} m/s</span>
+              <span class="muted ruler"> · {w.track} percorreu {num(r.wrist_travel_cm)} cm na {lift} · pico {num(r.peak_velocity_ms, 2)} m/s</span>
             )}
           </li>
         ))}
@@ -73,7 +80,7 @@ function RulerNote({ set }) {
   }
   return (
     <p class="muted small">
-      {set.velocity_loss_pct != null && <>A última repetição subiu {num(set.velocity_loss_pct)}% mais devagar que a mais rápida. </>}
+      {set.velocity_loss_pct != null && <>Na {wordsOf(set).phases[wordsOf(set).lift]}, a última repetição foi {num(set.velocity_loss_pct)}% mais lenta que a mais rápida. </>}
       Medidas aproximadas, pela sua altura: só para acompanhar, não viram alerta nem ponto.
     </p>
   );
@@ -113,13 +120,15 @@ export function explainText(set) {
     const flags = r.flags.map((f) => f.text).join("; ");
     lines.push(`${r.n}) ${flags ? `alerta: ${flags}` : "sem alerta"}${r.extension != null ? ` · estica ${num(r.extension)}°, dobra ${num(r.flexion)}°` : ""}`);
   }
+  const w = wordsOf(set);
   const up = avg(set.reps.filter((r) => r.ascent_s != null).map((r) => r.ascent_s));
   const down = avg(set.reps.filter((r) => r.descent_s != null).map((r) => r.descent_s));
-  if (up != null && down != null) lines.push(`Média: subida ${num(up, 1)} s, descida ${num(down, 1)} s.`);
+  if (up != null && down != null) lines.push(`Média: ${w.phases[0]} ${num(up, 1)} s, ${w.phases[2]} ${num(down, 1)} s.`);
   const cm = avg(set.reps.filter((r) => r.wrist_travel_cm != null).map((r) => r.wrist_travel_cm));
   const ms = set.reps.filter((r) => r.peak_velocity_ms != null).map((r) => r.peak_velocity_ms);
   if (cm != null && ms.length) {
-    let ruler = `Régua (aproximada, pela altura): o punho subiu ${num(cm)} cm em média, pico de ${num(Math.max(...ms), 2)} m/s`;
+    const lift = w.phases[w.lift];
+    let ruler = `Régua (aproximada, pela altura): o ${w.track} percorreu ${num(cm)} cm em média na ${lift}, pico de ${num(Math.max(...ms), 2)} m/s`;
     if (set.velocity_loss_pct != null) ruler += `; a última repetição foi ${num(set.velocity_loss_pct)}% mais lenta que a mais rápida`;
     lines.push(`${ruler}.`);
   }
@@ -139,7 +148,7 @@ export function ExplainButton({ set, onAsk }) {
 // The elbow angle over the set (from the analysis, never stored), one mark per rep: green
 // when clean, red with an alert. Tapping a rep seeks the video to its start. Reps show up
 // one by one, as a simple animation over a result that is already complete.
-export function SetChart({ series, reps, onSeek }) {
+export function SetChart({ series, reps, onSeek, label = "Ângulo do cotovelo" }) {
   const [shown, setShown] = useState(0);
   useEffect(() => {
     setShown(0);
@@ -157,7 +166,7 @@ export function SetChart({ series, reps, onSeek }) {
     .map((t, i) => (t <= until ? `${i ? "L" : "M"}${x(t).toFixed(1)},${y(series.angle[i]).toFixed(1)}` : ""))
     .join("");
   return (
-    <svg class="set-chart" viewBox={`0 0 ${W} ${H + 14}`} role="img" aria-label="Ângulo do cotovelo durante a série">
+    <svg class="set-chart" viewBox={`0 0 ${W} ${H + 14}`} role="img" aria-label={`${label} durante a série`}>
       <path d={path} fill="none" stroke="currentColor" stroke-width="1.5" />
       {reps.slice(0, shown).map((r) => {
         const cls = r.flags.length ? "rep-flag" : "rep-ok";
@@ -346,6 +355,7 @@ export function FilmSet({ pose, exercise, name, filming, post, onDone, onClose, 
         <>
           <ul class="small muted rules">
             <li>{filming?.hint || "Filme com o corpo inteiro no quadro e boa luz."}</li>
+            {filming?.setup && <li>{filming.setup}</li>}
             <li>Celular parado (apoiado), uma série só, até 1 minuto.</li>
             <li>O vídeo não sai do seu celular: a análise roda aqui. O grana recebe só a posição de 12 pontos do corpo e guarda só as medidas de cada repetição.</li>
           </ul>
@@ -380,7 +390,7 @@ export function FilmSet({ pose, exercise, name, filming, post, onDone, onClose, 
             <video ref={videoEl} src={src} controls playsInline muted onTimeUpdate={draw} onSeeked={draw} onLoadedData={draw} />
             <canvas ref={canvas} />
           </div>
-          <SetChart series={result.series} reps={result.reps}
+          <SetChart series={result.series} reps={result.reps} label={wordsOf(result).angle}
             onSeek={(t) => { if (videoEl.current) { videoEl.current.currentTime = t; draw(); } }} />
           <OverlayVideo src={src} frames={run.current?.frames} series={result.series} reps={result.reps} />
           <SetResult set={result} calibrating={calibrating} />

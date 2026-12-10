@@ -18,6 +18,7 @@ CLEAN_POINTS stays off until Gabriel says ok.
 from __future__ import annotations
 
 import argparse
+import json
 import sqlite3
 import sys
 from pathlib import Path
@@ -38,11 +39,20 @@ def labelled_sets(conn: sqlite3.Connection, exercise: str) -> list[dict[str, Any
         "'roubei') ORDER BY id",
         (exercise,),
     ):
+        # Each exercise's own metrics are in the JSON since v26; before, only the curl's columns.
         reps = [
-            {"extension_gap": g, "shoulder_swing": s, "trunk_swing": t}
-            for g, s, t in conn.execute(
-                "SELECT extension_gap, shoulder_swing, trunk_swing FROM workout_rep "
-                "WHERE set_id = ? ORDER BY n",
+            {
+                "extension": e,
+                "flexion": f,
+                **(
+                    json.loads(m)
+                    if m
+                    else {"extension_gap": g, "shoulder_swing": s, "trunk_swing": t}
+                ),
+            }
+            for e, f, g, s, t, m in conn.execute(
+                "SELECT extension, flexion, extension_gap, shoulder_swing, trunk_swing, metrics "
+                "FROM workout_rep WHERE set_id = ? ORDER BY n",
                 (set_id,),
             )
         ]

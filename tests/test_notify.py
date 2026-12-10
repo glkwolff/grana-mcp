@@ -4,7 +4,7 @@ import json
 import os
 import sqlite3
 from collections.abc import Iterator
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import http_ece
@@ -287,7 +287,9 @@ def test_urgent_goes_out_at_night(conn: sqlite3.Connection) -> None:
 
 
 def test_dry_run_sends_nothing(conn: sqlite3.Connection) -> None:
-    tx(conn, date.today().isoformat(), -600_00, "HOJE", "Compras")
+    # "Today" as the service sees it (São Paulo): date.today() on a UTC machine is already
+    # tomorrow between 21:00 and midnight in Brasília, and the purchase would be in the future.
+    tx(conn, datetime.now(SAO_PAULO).date().isoformat(), -600_00, "HOJE", "Compras")
     result = service.run(conn, config.db_path(), alerts.Settings(weekly=False), dry_run=True)
     assert any(a.key.startswith("tx:") for a in result.sent)
     assert conn.execute("SELECT COUNT(*) FROM notify_sent").fetchone()[0] == 0

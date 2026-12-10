@@ -11,6 +11,8 @@ from functools import cache
 from importlib import resources
 from typing import Any
 
+from grana_mcp.workout import measures
+
 VIEWS = ("lateral", "frontal", "costas")
 # How to place the phone, per view (pt-BR, shown before filming and in camera errors).
 VIEW_WORDS = {"lateral": "de lado", "frontal": "de frente", "costas": "de costas"}
@@ -21,6 +23,73 @@ VIEW_HINTS = {
 }
 _RULE_KEYS = {"key", "metric", "above", "text", "priority", "tip"}
 MAX_TIPS = 3
+
+# How the movement is read (exercises.toml header). Defaults are the curl's.
+JOINTS = measures.joints()  # signals that can count reps (workout/measures.py)
+STARTS = ("extended", "flexed")
+LIFTS = ("first", "second")
+TRACKS = ("wrist", "shoulder", "hip")
+DEFAULTS: dict[str, Any] = {
+    "joint": "elbow",
+    "starts": "extended",
+    "lift": "first",
+    "track": "wrist",
+    "phases": ["subida", "topo", "descida"],
+}
+# Per-rep metrics: the registry in workout/measures.py. extension and flexion (the joint's
+# angle when straightest and most bent) are always measured.
+METRICS = tuple(measures.METRICS)
+ALWAYS = ("extension", "flexion")
+# Words for the app: what the ruler follows, and the joint in error messages.
+TRACK_WORDS = {"wrist": "punho", "shoulder": "ombro", "hip": "quadril"}
+JOINT_NOUNS = {"elbow": "o braço", "knee": "o joelho", "hip": "o quadril"}
+JOINT_ANGLES = {
+    "elbow": "Ângulo do cotovelo",
+    "knee": "Ângulo do joelho",
+    "hip": "Ângulo do quadril",
+}
+
+
+def _with_defaults(ex: dict[str, Any]) -> dict[str, Any]:
+    """The curl's defaults for what the exercise doesn't say; ``metrics`` defaults to the
+    ones its rules use."""
+    out = {**DEFAULTS, **ex}
+    if "metrics" not in out:
+        rule_metrics = [r.get("metric") for r in ex.get("rules", [])]
+        out["metrics"] = [m for m in dict.fromkeys(rule_metrics) if m not in ALWAYS]
+    return out
+
+
+def _check_movement(key: str, ex: dict[str, Any]) -> None:
+    for field, allowed in (
+        ("joint", JOINTS),
+        ("starts", STARTS),
+        ("lift", LIFTS),
+        ("track", TRACKS),
+    ):
+        if ex[field] not in allowed:
+            raise ValueError(f"exercises.toml [{key}]: {field} deve ser {', '.join(allowed)}")
+    phases = ex["phases"]
+    if not (
+        isinstance(phases, list) and len(phases) == 3 and all(isinstance(p, str) for p in phases)
+    ):
+        raise ValueError(f"exercises.toml [{key}]: phases são 3 palavras")
+    metrics = ex["metrics"]
+    if not isinstance(metrics, list):
+        raise ValueError(f"exercises.toml [{key}]: metrics é uma lista")
+    unknown = [m for m in metrics if m not in METRICS]
+    if unknown:
+        raise ValueError(f"exercises.toml [{key}]: métrica desconhecida: {', '.join(unknown)}")
+    for m in metrics:
+        missing = [k for k in measures.METRICS[m].needs if k not in ex]
+        if missing:
+            raise ValueError(f"exercises.toml [{key}]: {m} precisa de {', '.join(missing)}")
+    for rule in ex["rules"]:
+        if rule["metric"] not in (*metrics, *ALWAYS):
+            raise ValueError(
+                f"exercises.toml [{key}]: a regra {rule['key']} usa {rule['metric']}, "
+                "que não está em metrics"
+            )
 
 
 def _check_base(key: str, ex: dict[str, Any]) -> None:
@@ -40,6 +109,7 @@ def _check_base(key: str, ex: dict[str, Any]) -> None:
         if rule["key"] in seen:
             raise ValueError(f"exercises.toml [{key}]: regra repetida {rule['key']}")
         seen.add(rule["key"])
+    _check_movement(key, ex)
 
 
 _VARIANT_KEYS = {"inherits", "name", "ignores"}
@@ -55,6 +125,8 @@ def _resolve(key: str, ex: dict[str, Any], data: dict[str, Any]) -> dict[str, An
         )
     base_key = ex["inherits"]
     base = data.get(base_key)
+    if base is not None:
+        base = _with_defaults(base)
     if base is None:
         raise ValueError(f"exercises.toml [{key}]: inherits '{base_key}' não existe")
     if "inherits" in base:
@@ -84,6 +156,7 @@ def load(text: str) -> dict[str, dict[str, Any]]:
     for key, ex in data.items():
         if "inherits" in ex:
             continue
+        ex = _with_defaults(ex)
         _check_base(key, ex)
         out[key] = {**ex, "base": key, "ignores": []}
     for key, ex in data.items():
@@ -142,6 +215,24 @@ def text(exercise: str, key: str) -> str:
 
 
 def filming(exercise: str) -> dict[str, str]:
-    """Where to put the phone for ``exercise``: {view, hint} for the filming screen."""
-    view = str(exercises()[exercise]["view"])
-    return {"view": view, "hint": VIEW_HINTS[view]}
+    """Where to put the phone for ``exercise``: {view, hint} for the filming screen, plus the
+    exercise's own ``setup`` line when it has one."""
+    ex = exercises()[exercise]
+    view = str(ex["view"])
+    out = {"view": view, "hint": VIEW_HINTS[view]}
+    if ex.get("setup"):
+        out["setup"] = str(ex["setup"])
+    return out
+
+
+def words(exercise: str) -> dict[str, Any]:
+    """How the app talks about a set of ``exercise``: the phase names (first half, turn,
+    second half), which of the halves is the effort, the point the ruler follows and the
+    chart's label."""
+    ex = exercises()[exercise]
+    return {
+        "phases": list(ex["phases"]),
+        "lift": 0 if ex["lift"] == "first" else 2,
+        "track": TRACK_WORDS[ex["track"]],
+        "angle": JOINT_ANGLES[ex["joint"]],
+    }
