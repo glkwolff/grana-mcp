@@ -11,6 +11,8 @@ from functools import cache
 from importlib import resources
 from typing import Any
 
+from grana_mcp.workout import measures
+
 VIEWS = ("lateral", "frontal", "costas")
 # How to place the phone, per view (pt-BR, shown before filming and in camera errors).
 VIEW_WORDS = {"lateral": "de lado", "frontal": "de frente", "costas": "de costas"}
@@ -23,7 +25,7 @@ _RULE_KEYS = {"key", "metric", "above", "text", "priority", "tip"}
 MAX_TIPS = 3
 
 # How the movement is read (exercises.toml header). Defaults are the curl's.
-JOINTS = ("elbow", "knee", "hip")
+JOINTS = measures.joints()  # signals that can count reps (workout/measures.py)
 STARTS = ("extended", "flexed")
 LIFTS = ("first", "second")
 TRACKS = ("wrist", "shoulder", "hip")
@@ -34,18 +36,9 @@ DEFAULTS: dict[str, Any] = {
     "track": "wrist",
     "phases": ["subida", "topo", "descida"],
 }
-# Per-rep metrics analysis.py knows how to measure (degrees). extension and flexion (the
-# joint's angle when straightest and most bent) are always measured.
-METRICS = (
-    "extension_gap",  # extension_ref - extension
-    "flexion_gap",  # flexion - depth_ref (needs depth_ref)
-    "shoulder_swing",  # how far the upper arm moved forward from the trunk
-    "trunk_swing",  # range of the trunk's tilt during the rep
-    "body_line",  # most the shoulder-hip-ankle line bent during the rep
-    "thigh_depth",  # thigh angle above the horizontal at the most bent moment
-    "trunk_lean",  # trunk angle from the vertical at the most bent moment
-    "knee_bend",  # 180 - the most bent knee angle during the rep
-)
+# Per-rep metrics: the registry in workout/measures.py. extension and flexion (the joint's
+# angle when straightest and most bent) are always measured.
+METRICS = tuple(measures.METRICS)
 ALWAYS = ("extension", "flexion")
 # Words for the app: what the ruler follows, and the joint in error messages.
 TRACK_WORDS = {"wrist": "punho", "shoulder": "ombro", "hip": "quadril"}
@@ -87,8 +80,10 @@ def _check_movement(key: str, ex: dict[str, Any]) -> None:
     unknown = [m for m in metrics if m not in METRICS]
     if unknown:
         raise ValueError(f"exercises.toml [{key}]: métrica desconhecida: {', '.join(unknown)}")
-    if "flexion_gap" in metrics and "depth_ref" not in ex:
-        raise ValueError(f"exercises.toml [{key}]: flexion_gap precisa de depth_ref")
+    for m in metrics:
+        missing = [k for k in measures.METRICS[m].needs if k not in ex]
+        if missing:
+            raise ValueError(f"exercises.toml [{key}]: {m} precisa de {', '.join(missing)}")
     for rule in ex["rules"]:
         if rule["metric"] not in (*metrics, *ALWAYS):
             raise ValueError(

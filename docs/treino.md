@@ -93,7 +93,21 @@ No card "Hoje", um exercício do plano com análise mostra "🎥 filmar uma sér
 
 Ficaram de fora, por não serem um "dobra e estica" que dê para ler de lado com 12 pontos: prancha e outros isométricos, abdominais, elevações laterais e frontais, puxadas e barra fixa (o braço fica acima da cabeça e de frente), afundo e búlgaro (duas pernas trabalhando diferente), máquinas.
 
-**Como cada exercício é lido** (cabeçalho do `exercises.toml`): a articulação que conta (`joint`: cotovelo, joelho ou quadril), se a repetição começa esticada ou dobrada (`starts`), qual metade é o esforço (`lift`, que a régua mede), o ponto que a régua acompanha (`track`), os nomes das fases no app (`phases`) e as medidas (`metrics`). Toda regra só pode usar uma medida da lista, e o arquivo é conferido ao carregar. Os testes (`tests/workout_moves.py`) geram cada movimento num boneco com as proporções do Winter, com um "defeito" para cada alerta: a série limpa não dispara nada e cada defeito dispara só o seu.
+**Como cada exercício é lido** (cabeçalho do `exercises.toml`): a articulação que conta (`joint`), se a repetição começa esticada ou dobrada (`starts`), qual metade é o esforço (`lift`, que a régua mede), o ponto que a régua acompanha (`track`), os nomes das fases no app (`phases`) e as medidas (`metrics`). O arquivo é conferido ao carregar: uma regra só usa medida declarada, e uma medida exige as configurações de que precisa (por exemplo, `flexion_gap` exige `depth_ref`).
+
+### Como acrescentar um exercício ou uma medida
+
+Nenhum exercício tem código próprio. Tudo o que a análise sabe medir está num registro só, `workout/measures.py`:
+- **sinais** (`@signal`): um valor por quadro, calculado a partir de pontos nomeados do lado analisado. Os que contam repetições são marcados `joint=True` (cotovelo, joelho, quadril). Os outros: braço em relação ao tronco, inclinação do tronco, linha ombro-quadril-tornozelo, ângulo da coxa.
+- **medidas** (`@metric`): um valor por repetição, calculado dos sinais (`Rep.at`, `Rep.span`), com o texto da unidade que vai para o relatório escrito e as configurações que o exercício precisa declarar.
+
+As regras (`rules.METRICS`, `rules.JOINTS`), a análise e o relatório leem esse registro.
+
+- **Exercício novo com o que já existe** (o caso comum): um bloco em `exercises.toml` (articulação, medidas, limites e textos), o campo `analysis` nos exercícios do `catalog.json` que usam essa análise, e uma pose em `tests/workout_moves.py` com um "defeito" por regra. Não muda nenhum `.py` de `src/`; o teste `test_every_rule_has_a_fault_test` cobra a pose.
+- **Medida nova:** um `@metric` em `measures.py` (e um `@signal`, se precisar de um sinal novo). Ela aparece sozinha nas regras, no relatório e na calibração (`workout_eval.py`), e fica guardada no JSON por repetição, sem migration.
+- **Ponto do corpo novo** (por exemplo, a cabeça): exige mudar `pose.js` (`KEEP`), `LANDMARKS` em `measures.py` e a validação de `analysis.validate`. É a única mudança que não é só um registro.
+
+Os testes (`tests/workout_moves.py`) geram cada movimento num boneco com as proporções do Winter, com um "defeito" para cada alerta: a série limpa não dispara nada e cada defeito dispara só o seu. `tests/test_workout_measures.py` confere o registro: nomes únicos, toda medida usada por algum exercício e um exercício novo declarado só em TOML.
 
 1. **No celular:** o detector de pose roda sobre o vídeo (lite, CPU, 15 quadros por segundo) e guarda 12 pontos do corpo por quadro (ombros, cotovelos, punhos, quadris, joelhos e tornozelos). O vídeo não é enviado.
 2. **`POST /api/workout/analyze`** recebe só `{exercise, fps, width, height, frames}`. O corpo tem limite de 1 MB, conferido antes de ler o JSON e de novo durante a leitura. A validação é estrita e todos os erros são 400 em pt-BR.

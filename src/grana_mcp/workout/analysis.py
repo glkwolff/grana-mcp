@@ -17,18 +17,12 @@ import math
 import statistics
 from typing import Any, TypeGuard
 
-from grana_mcp.workout import geometry, rules, smooth
+from grana_mcp.workout import measures, rules, smooth
 from grana_mcp.workout.reps import find_reps
 
 LANDMARKS = 12
 SHOULDER, ELBOW, WRIST, HIP = (0, 1), (2, 3), (4, 5), (6, 7)  # (left, right)
 KNEE, ANKLE = (8, 9), (10, 11)
-# The three points of each joint angle (the angle is at the middle one).
-JOINT_POINTS = {
-    "elbow": (SHOULDER, ELBOW, WRIST),
-    "knee": (HIP, KNEE, ANKLE),
-    "hip": (SHOULDER, HIP, KNEE),
-}
 TRACK_POINTS = {"wrist": WRIST, "shoulder": SHOULDER, "hip": HIP}
 SIDES = ("esquerdo", "direito")
 VISIBLE = 0.5  # landmarks below this visibility are treated as missing
@@ -55,7 +49,7 @@ def _side(frames: list[Frame], joint: str = "elbow") -> int:
     seen = [f for f in frames if f is not None]
     if not seen:
         raise AnalysisError("Não encontrei ninguém no vídeo. Filme com o corpo inteiro no quadro.")
-    points = JOINT_POINTS[joint]
+    points = [measures.LANDMARKS[p] for p in measures.SIGNALS[joint].points]
 
     def vis(s: int) -> float:
         return statistics.fmean(statistics.fmean(f[j[s]][2] for j in points) for f in seen)
@@ -103,38 +97,22 @@ def camera_problem(ex: dict[str, Any], ratio: float | None) -> str | None:
     return None
 
 
-def _thigh(hip: geometry.Point, knee: geometry.Point) -> float:
-    """Thigh angle above the horizontal (image y grows downwards): 0 level, positive with the
-    hip above the knee."""
-    return math.degrees(math.atan2(knee[1] - hip[1], abs(hip[0] - knee[0])))
-
-
-def _line(s: geometry.Point, p: geometry.Point, a: geometry.Point) -> float | None:
-    """How far the shoulder-hip-ankle line bends at the hip, degrees (0 straight)."""
-    angle = geometry.joint_angle(s, p, a)
-    return None if angle is None else 180 - angle
-
-
 def _signals(frames: list[Frame], side: int, w: int, h: int) -> dict[str, smooth.Signal]:
-    """Per frame, each signal only where its points are visible: the three joint angles,
-    upper arm vs trunk at the shoulder ("arm"), trunk tilt, the body line bend and the thigh
-    angle."""
-    sh, el, wr, hip, kn, an = (j[side] for j in (SHOULDER, ELBOW, WRIST, HIP, KNEE, ANKLE))
-    needs: dict[str, tuple[tuple[int, ...], Any]] = {
-        "elbow": ((sh, el, wr), lambda p: geometry.joint_angle(p[sh], p[el], p[wr])),
-        "knee": ((hip, kn, an), lambda p: geometry.joint_angle(p[hip], p[kn], p[an])),
-        "hip": ((sh, hip, kn), lambda p: geometry.joint_angle(p[sh], p[hip], p[kn])),
-        "arm": ((sh, el, hip), lambda p: geometry.joint_angle(p[el], p[sh], p[hip])),
-        "trunk": ((sh, hip), lambda p: geometry.tilt(p[hip], p[sh])),
-        "line": ((sh, hip, an), lambda p: _line(p[sh], p[hip], p[an])),
-        "thigh": ((hip, kn), lambda p: _thigh(p[hip], p[kn])),
-    }
-    out: dict[str, smooth.Signal] = {k: [] for k in needs}
+    """Every signal of workout/measures.py per frame, from the analysed side's visible
+    points."""
+    per_frame: list[measures.Points | None] = []
     for f in frames:
-        pts = {i: _px(f, i, w, h) for i in (sh, el, wr, hip, kn, an)} if f is not None else {}
-        for key, (idx, fn) in needs.items():
-            out[key].append(fn(pts) if f is not None and _visible(f, idx) else None)
-    return out
+        if f is None:
+            per_frame.append(None)
+            continue
+        per_frame.append(
+            {
+                name: _px(f, idx[side], w, h)
+                for name, idx in measures.LANDMARKS.items()
+                if f[idx[side]][2] >= VISIBLE
+            }
+        )
+    return measures.compute_signals(per_frame)
 
 
 def _span(values: smooth.Signal, a: int, b: int) -> list[float]:
@@ -336,7 +314,7 @@ def analyze(
         if len(rep_values) != end - start + 1:
             continue  # turning points and reps always lie inside a segment without gaps
         straight, bent = (turn, end) if flexed_start else (end, turn)
-        metrics = rep_metrics(ex, sig, start, end, straight, bent, ref)
+        metrics = measures.rep_metrics(measures.Rep(sig, start, end, straight, bent, ref, ex))
         lift = (start, turn) if ex["lift"] == "first" else (turn, end)
         reps.append(
             {
@@ -361,49 +339,6 @@ def analyze(
         "velocity_loss_pct": velocity_loss(reps),
         "series": series(angle, fps),
     }
-
-
-def _at(values: smooth.Signal, i: int) -> float | None:
-    return values[i] if 0 <= i < len(values) else None
-
-
-def rep_metrics(
-    ex: dict[str, Any],
-    sig: dict[str, smooth.Signal],
-    start: int,
-    end: int,
-    straight: int,
-    bent: int,
-    ref: float,
-) -> dict[str, float | None]:
-    """One rep's measures: the joint's extension (at its straightest turn) and flexion (at
-    its most bent), plus the exercise's ``metrics`` (rules.METRICS). Degrees; None when the
-    points it needs were not seen."""
-    angle = sig[str(ex["joint"])]
-    ext, flex = _at(angle, straight), _at(angle, bent)
-
-    def span(key: str) -> list[float]:
-        return _span(sig[key], start, end)
-
-    def swing(key: str) -> float | None:
-        values = span(key)
-        return max(values) - min(values) if values else None
-
-    arm, arm_start = span("arm"), _at(sig["arm"], start)
-    line, knee = span("line"), span("knee")
-    lean, thigh = _at(sig["trunk"], bent), _at(sig["thigh"], bent)
-    depth = ex.get("depth_ref")
-    known: dict[str, float | None] = {
-        "extension_gap": None if ext is None else ref - ext,
-        "flexion_gap": None if flex is None or depth is None else flex - float(depth),
-        "shoulder_swing": max(arm) - arm_start if arm and arm_start is not None else None,
-        "trunk_swing": swing("trunk"),
-        "body_line": max(line) if line else None,
-        "thigh_depth": thigh,
-        "trunk_lean": None if lean is None else abs(lean),
-        "knee_bend": 180 - min(knee) if knee else None,
-    }
-    return {"extension": ext, "flexion": flex, **{m: known[m] for m in ex["metrics"]}}
 
 
 MAX_SERIES = 300  # points of the angle curve sent back for the chart
