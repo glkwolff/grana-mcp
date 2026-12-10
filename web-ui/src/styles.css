@@ -438,6 +438,42 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .live-dots .ok { background: rgb(76 196 138 / 85%); color: #08130d; }
 .live-dots .flag { background: rgb(255 122 102 / 90%); color: #1a0703; }
 .live-done { padding: 16px; font-size: 17px; }
+/* Game feel: the count bumps, words pop, the streak glows, stars land on the end screen. */
+.live-count { animation: live-bump .28s ease-out; }
+.live-count.zoom { animation: live-zoom .9s ease-out; }
+.live-pop { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); z-index: 2; pointer-events: none;
+  font-size: clamp(34px, 11vw, 56px); font-weight: 900; letter-spacing: .02em; white-space: nowrap;
+  text-shadow: 0 4px 18px rgb(0 0 0 / 60%); animation: live-pop 1.1s ease-out forwards; }
+.live-pop.ok { color: #6ff0a8; } .live-pop.flag { color: #ffb199; } .live-pop.go { color: #fff; }
+.live-combo { position: absolute; right: 16px; top: calc(env(safe-area-inset-top) + 106px); padding: 6px 12px;
+  border-radius: 999px; font-weight: 800; font-size: 15px; color: #1a0f00; pointer-events: none;
+  background: linear-gradient(135deg, #ffd166, #ff8a3d); box-shadow: 0 0 18px rgb(255 160 60 / 55%); animation: live-bump .3s ease-out; }
+.live-summary { position: absolute; inset: 0; z-index: 3; display: grid; align-content: center; justify-items: center; gap: 16px;
+  padding: calc(env(safe-area-inset-top) + 72px) 20px calc(env(safe-area-inset-bottom) + 20px);
+  background: radial-gradient(circle at 50% 30%, #1f3b2d 0%, #0b100d 70%); text-align: center; }
+.sum-stars { display: flex; gap: 10px; font-size: clamp(54px, 18vw, 84px); line-height: 1; }
+.sum-stars span { color: rgb(255 255 255 / 16%); }
+.sum-stars span.on { color: #ffd166; text-shadow: 0 0 22px rgb(255 209 102 / 60%); animation: live-star .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+.sum-title { margin: 0; font-size: 28px; font-weight: 800; }
+.sum-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 420px; }
+.sum-grid div { display: grid; gap: 2px; padding: 12px 6px; border-radius: 14px; background: rgb(255 255 255 / 8%); }
+.sum-grid strong { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sum-grid span { font-size: 13px; opacity: .75; }
+.sum-badge { padding: 8px 14px; border-radius: 999px; font-weight: 700; animation: live-bump .4s ease-out .6s both; }
+.sum-badge.record { background: linear-gradient(135deg, #ffd166, #ff8a3d); color: #1a0f00; }
+.sum-badge.points { background: #4cc48a; color: #08130d; }
+.sum-note { margin: 0; font-size: 13px; opacity: .65; max-width: 360px; }
+.live-summary .live-done { max-width: 420px; }
+@keyframes live-bump { 0% { transform: scale(.82); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@keyframes live-zoom { 0% { transform: scale(1.8); opacity: 0; } 30% { opacity: 1; } 100% { transform: scale(1); } }
+@keyframes live-pop { 0% { transform: translate(-50%, -50%) scale(.5); opacity: 0; } 15% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
+  70% { transform: translate(-50%, -60%) scale(1); opacity: 1; } 100% { transform: translate(-50%, -85%) scale(.95); opacity: 0; } }
+@keyframes live-star { 0% { transform: scale(0) rotate(-40deg); opacity: 0; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .live-count, .live-count.zoom, .live-combo, .sum-badge, .sum-stars span.on { animation: none; }
+  .live-pop { animation: live-fade 1.1s linear forwards; }
+  @keyframes live-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+}
 .film-video canvas { position: absolute; inset: 0; pointer-events: none; }
 .set-result .reps { padding-left: 20px; margin: 6px 0; }
 .set-result .reps li { margin: 2px 0; }

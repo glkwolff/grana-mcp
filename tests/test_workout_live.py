@@ -110,3 +110,20 @@ def test_points_outside_the_picture_go_as_not_seen() -> None:
     assert frame[0][2] == 0  # no visibility from the detector: not seen
     body = {"exercise": "flexao", "fps": 15, "width": 720, "height": 1280, "frames": [frame]}
     assert analysis.validate(body)[1] == [frame]  # the server takes it
+
+
+STARS = """
+import { stars } from %s;
+const cases = [[0, 0], [10, 0], [10, 1], [10, 2], [10, 4], [10, 5], [3, 3]];
+console.log(JSON.stringify(cases.map(([n, f]) => stars(n, f))));
+"""
+
+
+def test_stars_follow_the_share_of_clean_reps() -> None:
+    assert NODE is not None
+    out = subprocess.run(  # noqa: S603 - fixed node binary and our own module
+        [NODE, "--input-type=module", "-e", STARS % json.dumps(LIVE.as_uri())],
+        capture_output=True, text=True, check=True, timeout=60,
+    )  # fmt: skip
+    # none, all clean, 90% clean, 80%, 60%, 50%, all with alerts
+    assert json.loads(out.stdout) == [0, 3, 3, 2, 2, 1, 1]

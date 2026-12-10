@@ -170,13 +170,19 @@ Na tela de filmar, "📷 Ao vivo: contar em voz alta" abre a câmera em vez de p
    - **mudo**.
    As escolhas ficam guardadas no celular (`localStorage`, só conveniência).
 2. "Começar" abre a série em **tela cheia**: a câmera inteira (espelhada na frontal), o esqueleto, o número grande de repetições, "te vejo"/"não estou vendo o seu cotovelo" no topo e, embaixo, a última repetição com ✓ ou o texto do alerta, as anteriores em bolinhas verdes ou vermelhas e o botão "Terminei". Há 5 s para ficar em posição; nesse tempo os quadros só desenham o esqueleto, não contam. O detector roda a 15 quadros por segundo e o contador do celular (`livecount.js`, sem DOM) conta quando a articulação volta 75% do caminho até o início. A tela fica acesa (`wakeLock`, quando o navegador tem).
-3. **Na tela, durante a série:**
+3. **Cara de jogo** (só apresentação; os únicos pontos mostrados são os reais do placar):
+   - a cada repetição lida pelo servidor, "BOA!" pula na tela (ou "QUASE!" quando ela tem alerta), e o número dá um "pulo";
+   - repetições sem alerta seguidas formam um combo ("🔥 combo ×3"), que zera num alerta; no bipe, um acorde toca em 3, 5, 10, 15, 20 e 30;
+   - "3, 2, 1, VAI!" animado na contagem regressiva;
+   - **tela de fim**: estrelas pela proporção de repetições sem alerta (≥ 90%: 3, ≥ 60%: 2, senão 1; `stars` em `livecount.js`, testada), o maior combo, "Novo recorde" quando a série tem mais repetições que as últimas séries da pessoa nesse exercício, os pontos reais da série no placar e, enquanto os alertas estão em calibração, um aviso de que as estrelas são só para acompanhar. "Ver os detalhes" abre o resultado completo.
+   - Com "reduzir movimento" ligado no aparelho, as animações viram um simples aparecer e sumir.
+4. **Na tela, durante a série:**
    - "✓ te vejo" ou "não vejo o cotovelo/joelho/quadril" (os três pontos da articulação nos últimos ~0,5 s), já na contagem regressiva, para a pessoa ajustar o celular;
    - o ângulo da articulação agora;
    - **cada repetição com ✓ ou o alerta, na hora:** depois de cada repetição contada e a cada 3 s, o celular manda os pontos até ali com `preview: true`, e o servidor roda **a mesma análise** (`WorkoutTools.preview_set`) sem gravar nada, sem pontos e sem marcar o dia. Assim não existe regra duplicada no celular, e o número grande usa a contagem do servidor quando ela for maior que a do celular;
    - os avisos de filmagem do servidor ("celular na diagonal", "filme de lado") assim que aparecem.
-4. "Terminei" fecha a câmera e manda os mesmos 12 pontos por quadro para `POST /api/workout/analyze`, como um vídeo filmado. **O resultado que vale (repetições, alertas, pontos, régua) é o do servidor**; a contagem falada é só para acompanhar. Limite de 2 min (1800 quadros), como no vídeo.
-5. A imagem da câmera não é gravada nem enviada. Não há vídeo para rever nem "vídeo com o desenho" numa série ao vivo; o resto do resultado é igual.
+5. "Terminei" fecha a câmera e manda os mesmos 12 pontos por quadro para `POST /api/workout/analyze`, como um vídeo filmado. **O resultado que vale (repetições, alertas, pontos, régua) é o do servidor**; a contagem falada é só para acompanhar. Limite de 2 min (1800 quadros), como no vídeo.
+6. A imagem da câmera não é gravada nem enviada. Não há vídeo para rever nem "vídeo com o desenho" numa série ao vivo; o resto do resultado é igual.
 
 O celular recebe do servidor a articulação e os limites de cada exercício (`page().analyses[ex].live`, de `rules.live`), então os dois contam pelo mesmo critério. `tests/test_workout_live.py` roda o `livecount.js` no node com as mesmas séries sintéticas que o servidor analisa (todas as análises, 15 e 30 fps, repetições rápidas, ruído) e exige o mesmo número de repetições; quando não há node, o teste é pulado.
 

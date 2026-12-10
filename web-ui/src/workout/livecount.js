@@ -117,3 +117,11 @@ export function countFrames(cfg, frames, fps, w, h) {
   for (const f of frames) c.push(f, w, h);
   return c.count;
 }
+
+/** Stars for the end screen of a live set: the share of reps without an alert (0 with no rep
+ * at all). Only for the person to follow: never points. */
+export function stars(reps, flagged) {
+  if (!reps) return 0;
+  const clean = (reps - flagged) / reps;
+  return clean >= 0.9 ? 3 : clean >= 0.6 ? 2 : 1;
+}

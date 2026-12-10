@@ -5,7 +5,7 @@
 // to the grana like a filmed video, and the result is the server's, like any other set.
 // Nothing is recorded: the camera image never leaves the phone and is not kept on it either.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { LiveCounter, bestSide, frameAngle } from "./livecount.js";
+import { LiveCounter, bestSide, frameAngle, stars } from "./livecount.js";
 import { loadLandmarker, pick } from "./pose.js";
 import { drawSkeleton } from "./skeleton.js";
 
@@ -17,6 +17,8 @@ const SEEN_FRAMES = 8; // the "te vejo" light looks at the last ~0.5 s
 const JOINT_WORDS = { elbow: "cotovelo", knee: "joelho", hip: "quadril" };
 // Server messages that only mean "nothing to show yet", not a problem with the filming.
 const NOT_YET = /Não encontrei repetições/;
+const COMBOS = [3, 5, 10, 15, 20, 30]; // a chord when the streak of clean reps reaches these
+
 
 export function liveSupported() {
   return typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
@@ -68,6 +70,13 @@ function makeSound(mode) {
     tick(n) { if (mode === "bipe" && ctx) tone(1040, 0, 0.12); else if (mode === "voz") say(String(n)); },
     countdown(n) { if (mode === "bipe" && ctx) tone(520, 0, 0.08); else if (mode === "voz") say(String(n)); },
     alert() { if (mode === "bipe" && ctx) { tone(330, 0, 0.12); tone(330, 0.18, 0.12); } },
+    combo(n) {
+      if (mode === "bipe" && ctx) [784, 988, 1175].forEach((f, k) => tone(f, k * 0.07, 0.16));
+      else if (mode === "voz") say(`Combo ${n}`);
+    },
+    fanfare(n) {
+      if (mode === "bipe" && ctx) [523, 659, 784, 1047].slice(0, n + 1).forEach((f, k) => tone(f, k * 0.11, 0.28));
+    },
     close() { synth?.cancel(); ctx?.close?.().catch(() => {}); },
   };
 }
@@ -86,8 +95,13 @@ function Segmented({ label, value, options, onChange }) {
   );
 }
 
-export function LiveSet({ pose, cfg, exercise, name, post, onFrames, onCancel }) {
-  const [state, setState] = useState("idle"); // idle | starting | countdown | counting | sending
+export function LiveSet({ pose, cfg, exercise, name, post, best = 0, calibrating, onFrames, onResult, onCancel }) {
+  const [state, setState] = useState("idle"); // idle | starting | countdown | counting | sending | summary
+  const [combo, setCombo] = useState(0);
+  const [bestCombo, setBestCombo] = useState(0);
+  const [pop, setPop] = useState(null); // {id, text, kind}: the word that jumps on the screen
+  const [summary, setSummary] = useState(null); // the server's answer after "terminei"
+  const sound = useRef(null);
   const [count, setCount] = useState(0);
   const [left, setLeft] = useState(COUNTDOWN);
   const [angle, setAngle] = useState(null);
@@ -95,7 +109,7 @@ export function LiveSet({ pose, cfg, exercise, name, post, onFrames, onCancel })
   const [live, setLive] = useState(null); // the server's reading of the set so far
   const [hint, setHint] = useState(""); // the server's filming problem, if any
   const [facing, setFacing] = useState(() => remembered("grana-live-camera", "user", ["user", "environment"]));
-  const [sound, setSound] = useState(() => remembered("grana-live-sound", "bipe", ["bipe", "voz", "mudo"]));
+  const [soundMode, setSoundMode] = useState(() => remembered("grana-live-sound", "bipe", ["bipe", "voz", "mudo"]));
   const [error, setError] = useState("");
   const videoEl = useRef(null);
   const canvas = useRef(null);
@@ -103,16 +117,16 @@ export function LiveSet({ pose, cfg, exercise, name, post, onFrames, onCancel })
   const joint = JOINT_WORDS[cfg.joint];
   const full = state !== "idle";
 
-  function stop() {
+  function stop(keepSound = false) {
     const r = run.current;
     run.current = null;
+    if (!keepSound) { sound.current?.close(); sound.current = null; }
     if (!r) return;
     cancelAnimationFrame(r.raf);
     clearInterval(r.timer);
     r.stream?.getTracks().forEach((t) => t.stop());
     r.landmarker?.close();
     r.wake?.release?.().catch(() => {});
-    r.sound?.close();
     if (videoEl.current) videoEl.current.srcObject = null;
   }
   useEffect(() => stop, []);
@@ -126,9 +140,12 @@ export function LiveSet({ pose, cfg, exercise, name, post, onFrames, onCancel })
 
   async function start() {
     setError(""); setCount(0); setLive(null); setHint(""); setAngle(null); setSeen(false);
-    remember("grana-live-camera", facing); remember("grana-live-sound", sound);
+    setCombo(0); setBestCombo(0); setPop(null); setSummary(null);
+    remember("grana-live-camera", facing); remember("grana-live-sound", soundMode);
+    sound.current?.close();
+    sound.current = makeSound(soundMode);
     const r = { frames: [], counter: new LiveCounter(cfg, FPS), phase: "countdown", last: 0, ts: 0,
-      seenLog: [], previewAt: 0, inflight: false, sound: makeSound(sound), flagged: 0 };
+      seenLog: [], previewAt: 0, inflight: false, sound: sound.current, seenReps: 0, combo: 0, bestCombo: 0 };
     r.sound.unlock();
     run.current = r;
     setState("starting");
@@ -160,6 +177,7 @@ export function LiveSet({ pose, cfg, exercise, name, post, onFrames, onCancel })
       if (n <= 0) {
         clearInterval(r.timer);
         r.phase = "counting"; setState("counting"); r.sound.go();
+        setPop({ id: performance.now(), text: "VAI!", kind: "go" });
       }
     }, 1000);
     loop();
@@ -220,9 +238,23 @@ export function LiveSet({ pose, cfg, exercise, name, post, onFrames, onCancel })
     post("/api/workout/analyze", { exercise, fps: FPS, width, height, frames, preview: true })
       .then((data) => {
         if (run.current !== r) return;
-        const flagged = data.preview.reps.filter((x) => x.flags.length).length;
-        if (flagged > r.flagged) r.sound.alert();
-        r.flagged = flagged;
+        // Each rep the server has newly read: "BOA!" and the streak, or "QUASE!" and its tip.
+        const reps = data.preview.reps;
+        for (let k = r.seenReps; k < reps.length; k++) {
+          const x = reps[k];
+          if (x.flags.length) {
+            r.combo = 0;
+            r.sound.alert();
+            setPop({ id: performance.now() + k, text: "QUASE!", kind: "flag" });
+          } else {
+            r.combo += 1;
+            r.bestCombo = Math.max(r.bestCombo, r.combo);
+            if (COMBOS.includes(r.combo)) r.sound.combo(r.combo);
+            setPop({ id: performance.now() + k, text: r.combo >= 3 ? `COMBO ×${r.combo}` : "BOA!", kind: "ok" });
+          }
+        }
+        r.seenReps = reps.length;
+        setCombo(r.combo); setBestCombo(r.bestCombo);
         setLive(data.preview); setHint("");
       })
       .catch((e) => { if (run.current === r) setHint(NOT_YET.test(e.message) ? "" : e.message); })
@@ -234,18 +266,29 @@ export function LiveSet({ pose, cfg, exercise, name, post, onFrames, onCancel })
     const v = videoEl.current;
     if (!r) return;
     const frames = r.frames, width = v?.videoWidth || 0, height = v?.videoHeight || 0;
-    stop();
-    if (frames.length < FPS) { setState("idle"); setError("A série foi curta demais para analisar."); return; }
+    const streak = r.bestCombo;
+    stop(true); // the sound stays for the end screen
+    if (frames.length < FPS) { stop(); setState("idle"); setError("A série foi curta demais para analisar."); return; }
     setState("sending");
     try {
-      await onFrames(frames, width, height);
+      const data = await onFrames(frames, width, height);
+      // The end screen counts from the server's final reading, the one that is stored.
+      const final = data.set.reps;
+      let run_ = 0, top = 0;
+      for (const x of final) { run_ = x.flags.length ? 0 : run_ + 1; top = Math.max(top, run_); }
+      setBestCombo(Math.max(streak, top));
+      setSummary(data);
+      setState("summary");
+      sound.current?.fanfare(stars(final.length, data.set.flagged || 0));
     } catch (e) {
+      stop();
       setState("idle");
       setError(e.message || String(e));
     }
   }
 
   function cancel() { stop(); setState("idle"); onCancel(); }
+  function details() { const data = summary; stop(); setState("idle"); onResult(data); }
 
   const reps = live?.reps || [];
   const shown = Math.max(count, reps.length);
@@ -262,7 +305,7 @@ export function LiveSet({ pose, cfg, exercise, name, post, onFrames, onCancel })
           <p class="live-lead">A câmera conta as repetições e mostra cada uma na tela, na hora.</p>
           <Segmented label="Câmera" value={facing} onChange={setFacing}
             options={[["user", "Frontal"], ["environment", "Traseira"]]} />
-          <Segmented label="Som" value={sound} onChange={setSound}
+          <Segmented label="Som" value={soundMode} onChange={setSoundMode}
             options={[["bipe", "Bipe"], ["voz", "Voz"], ["mudo", "Mudo"]]} />
           <ul class="live-tips">
             <li>Celular apoiado de lado, pegando o corpo inteiro, da cabeça aos pés.</li>
@@ -280,7 +323,8 @@ export function LiveSet({ pose, cfg, exercise, name, post, onFrames, onCancel })
         </div>
         <header class="live-top">
           <span class="live-title">{name}</span>
-          <button class="live-close" aria-label="cancelar" onClick={cancel}>✕</button>
+          <button class="live-close" aria-label={state === "summary" ? "fechar" : "cancelar"}
+            onClick={state === "summary" ? details : cancel}>✕</button>
         </header>
         {(state === "countdown" || state === "counting") && (
           <div class={`live-pill ${status.cls}`}><span class="dot" />{status.text}</div>
@@ -290,18 +334,23 @@ export function LiveSet({ pose, cfg, exercise, name, post, onFrames, onCancel })
           {state === "sending" && <p class="live-msg">Analisando a série…</p>}
           {state === "countdown" && (
             <>
-              <div class="live-count">{left}</div>
+              <div class="live-count zoom" key={left}>{left}</div>
               <p class="live-msg">Fique em posição</p>
             </>
           )}
           {state === "counting" && (
             <>
-              <div class="live-count">{shown}</div>
+              <div class="live-count" key={shown}>{shown}</div>
               <p class="live-msg">{shown === 1 ? "repetição" : "repetições"}
                 {angle !== null && seen && <span class="live-angle"> · {joint} {angle}°</span>}</p>
             </>
           )}
         </div>
+        {pop && state === "counting" && <div class={`live-pop ${pop.kind}`} key={pop.id}>{pop.text}</div>}
+        {state === "counting" && combo >= 2 && <div class="live-combo" key={combo}>🔥 combo ×{combo}</div>}
+        {state === "summary" && summary && (
+          <Summary set={summary.set} best={best} combo={bestCombo} calibrating={calibrating} onDetails={details} />
+        )}
         {state === "counting" && (
           <footer class="live-bottom">
             {last ? (
@@ -321,6 +370,33 @@ export function LiveSet({ pose, cfg, exercise, name, post, onFrames, onCancel })
           </footer>
         )}
       </div>
+    </div>
+  );
+}
+
+// The end screen: stars for the share of clean reps, the longest streak, a record when the
+// set beats the person's recent sets of this exercise, and the real points the set earned.
+function Summary({ set, best, combo, calibrating, onDetails }) {
+  const n = set.reps.length;
+  const flagged = set.flagged || 0;
+  const got = stars(n, flagged);
+  const record = n > 0 && n > best;
+  const title = !n ? "Nenhuma repetição reconhecida" : got === 3 ? "Série perfeita!" : got === 2 ? "Mandou bem!" : "Bora de novo!";
+  return (
+    <div class="live-summary">
+      <div class="sum-stars" aria-label={`${got} de 3 estrelas`}>
+        {[1, 2, 3].map((k) => <span key={k} class={k <= got ? "on" : ""} style={{ animationDelay: `${k * 0.18}s` }}>★</span>)}
+      </div>
+      <h2 class="sum-title">{title}</h2>
+      <div class="sum-grid">
+        <div><strong>{n}</strong><span>repetições</span></div>
+        <div><strong>{n - flagged}</strong><span>sem alerta</span></div>
+        <div><strong>{combo}</strong><span>maior combo</span></div>
+      </div>
+      {record && <div class="sum-badge record">🏆 Novo recorde: {n} repetições{best ? ` (antes ${best})` : ""}</div>}
+      {set.points > 0 && <div class="sum-badge points">+{set.points} pt no placar</div>}
+      {calibrating && n > 0 && <p class="sum-note">Os alertas ainda estão em calibração: as estrelas são só para você acompanhar.</p>}
+      <button class="primary wide live-done" onClick={onDetails}>Ver os detalhes da série</button>
     </div>
   );
 }

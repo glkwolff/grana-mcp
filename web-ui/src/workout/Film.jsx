@@ -289,7 +289,7 @@ function OverlayVideo({ src, frames, series, reps }) {
   );
 }
 
-export function FilmSet({ pose, exercise, name, filming, post, onDone, onClose, calibrating, extra }) {
+export function FilmSet({ pose, exercise, name, filming, post, onDone, onClose, calibrating, extra, best = 0 }) {
   const [step, setStep] = useState("intro"); // intro | working | done
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState("");
@@ -303,8 +303,12 @@ export function FilmSet({ pose, exercise, name, filming, post, onDone, onClose, 
   useEffect(() => () => { if (src) URL.revokeObjectURL(src); run.current = null; }, [src]);
 
   // "Ao vivo": the frames come from the camera instead of a video; same analysis after.
-  async function sendLive(frames, width, height) {
-    const data = await post("/api/workout/analyze", { exercise: chosen, fps: FPS, width, height, frames });
+  async function analyzeLive(frames, width, height) {
+    return post("/api/workout/analyze", { exercise: chosen, fps: FPS, width, height, frames });
+  }
+
+  // After the live summary screen: the set's details, like a filmed one (without the video).
+  function showLive(data) {
     run.current = null;
     setResult(data.set);
     setSrc(null);
@@ -386,7 +390,8 @@ export function FilmSet({ pose, exercise, name, filming, post, onDone, onClose, 
         </>
       )}
       {step === "live" && (
-        <LiveSet pose={pose} cfg={filming.live} exercise={chosen} name={name} post={post} onFrames={sendLive} onCancel={() => setStep("intro")} />
+        <LiveSet pose={pose} cfg={filming.live} exercise={chosen} name={name} post={post} best={best}
+          calibrating={calibrating} onFrames={analyzeLive} onResult={showLive} onCancel={() => setStep("intro")} />
       )}
       {step === "working" && (
         <div>
