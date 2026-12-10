@@ -56,12 +56,20 @@ function seek(video, t) {
   });
 }
 
+// The server accepts x and y from -1 to 2 (the picture is 0 to 1). With part of the body out
+// of the picture the detector guesses points far outside it: those go as not seen
+// (visibility 0, position clamped), instead of making the server refuse the whole set.
+const MIN_XY = -1, MAX_XY = 2;
+const inside = (v) => Number.isFinite(v) && v >= MIN_XY && v <= MAX_XY;
+const clamp = (v) => (Number.isFinite(v) ? Math.min(MAX_XY, Math.max(MIN_XY, v)) : 0);
+
 export function pick(result) {
   const all = result.landmarks?.[0];
   if (!all) return null;
   return KEEP.map((i) => {
     const p = all[i];
-    return [p.x, p.y, p.visibility ?? 0];
+    const vis = Number.isFinite(p.visibility) ? Math.min(1, Math.max(0, p.visibility)) : 0;
+    return [clamp(p.x), clamp(p.y), inside(p.x) && inside(p.y) ? vis : 0];
   });
 }
 

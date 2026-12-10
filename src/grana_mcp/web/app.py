@@ -549,10 +549,16 @@ def create_app(
                 {"error": "corpo inválido"}, status_code=400, headers=SECURITY_HEADERS
             )
         w = WorkoutTools(config.db_path(), today_sp, lambda: user)
+        preview = isinstance(body, dict) and body.get("preview") is True
         try:
+            if preview:  # "ao vivo": the set so far, for the screen; nothing is stored
+                live = await asyncio.to_thread(w.preview_set, body)
+                return JSONResponse({"preview": live}, headers=SECURITY_HEADERS)
             result = await asyncio.to_thread(w.analyze_set, body)
             page = await asyncio.to_thread(w.page)
         except (ValueError, TypeError) as exc:  # AnalysisError and WorkoutError: pt-BR, no data
+            if not preview:  # the pt-BR reason only, never the landmarks
+                log.info("workout set refused: %s", str(exc)[:120])
             return JSONResponse({"error": str(exc)}, status_code=400, headers=SECURITY_HEADERS)
         log.info("workout set %s analysed: %d reps", result["id"], len(result["reps"]))
         return JSONResponse({"set": result, "page": page}, headers=SECURITY_HEADERS)
