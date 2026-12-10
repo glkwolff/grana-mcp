@@ -387,6 +387,14 @@ code { font: .9em ui-monospace, SFMono-Regular, Menlo, monospace; background: va
 .live-big { position: absolute; top: 8px; right: 12px; font-size: 64px; font-weight: 700; line-height: 1;
   color: #fff; text-shadow: 0 2px 8px rgba(0, 0, 0, .7); font-variant-numeric: tabular-nums; pointer-events: none; }
 .live-button { margin-top: 8px; }
+.live-seen { position: absolute; left: 8px; bottom: 8px; padding: 2px 8px; border-radius: 999px; font-size: 13px;
+  color: #fff; background: rgba(0, 0, 0, .55); pointer-events: none; }
+.live-seen.ok { box-shadow: inset 0 0 0 2px #2fbf71; } .live-seen.bad { box-shadow: inset 0 0 0 2px #e5484d; }
+.live-status { margin: 4px 0 8px; }
+.live-reps { margin: 4px 0; padding-left: 0; list-style: none; max-height: 40vh; overflow-y: auto; }
+.live-reps li { padding: 6px 8px; border-radius: 8px; margin-bottom: 4px; background: var(--surface-2); }
+.live-reps li:first-child { font-size: 17px; }
+.live-reps li.ok strong { color: var(--ok); } .live-reps li.flag strong { color: var(--over); }
 .film-video canvas { position: absolute; inset: 0; pointer-events: none; }
 .set-result .reps { padding-left: 20px; margin: 6px 0; }
 .set-result .reps li { margin: 2px 0; }

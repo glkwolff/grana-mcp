@@ -334,3 +334,25 @@ def test_the_ruler_uses_the_persons_height_and_is_stored(conn: sqlite3.Connectio
     conn.commit()
     again = wt().analyze_set(body(c))
     assert again["reps"][2]["wrist_travel_cm"] == out["reps"][2]["wrist_travel_cm"]
+
+
+def test_a_live_preview_shows_the_reps_but_stores_nothing(
+    conn: sqlite3.Connection, client: TestClient
+) -> None:
+    wt(today_sp()).set_workout_plan("ana", [curl_day(i) for i in range(7)])
+    data = {**body(Curl(trunk_lean=18)), "preview": True}
+    r = client.post("/api/workout/analyze", json=data, headers=headers("ana"))
+    assert r.status_code == 200, r.text
+    live = r.json()["preview"]
+    assert len(live["reps"]) == 8 and live["flagged"] == 8
+    assert live["reps"][0]["flags"][0]["key"] == "tronco_balancando"
+    assert live["reps"][0]["flags"][0]["text"].startswith("O tronco balançou")
+    assert live["words"]["phases"] == ["subida", "topo", "descida"]
+    assert "page" not in r.json() and "points" not in live
+    for table in ("workout_set", "workout_rep", "workout_session"):
+        assert conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0  # noqa: S608
+    assert str(SENTINEL) not in r.text  # landmarks never come back
+    bad = client.post(
+        "/api/workout/analyze", json={**data, "preview": "sim"}, headers=headers("ana")
+    )
+    assert bad.status_code == 400 and "preview" in bad.json()["error"]

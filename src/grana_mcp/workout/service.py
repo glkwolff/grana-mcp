@@ -316,6 +316,34 @@ class WorkoutTools:
             ],
         }
 
+    def preview_set(self, body: Any) -> dict[str, Any]:
+        """The same analysis as analyze_set on the frames so far of a set still going on ("ao
+        vivo"), for the screen: reps, alerts and ruler. Nothing is stored, no points, the day
+        is not marked; the landmarks are dropped like in analyze_set."""
+        exercise, frames, fps, width, height = analysis.validate(body)
+        with self._conn() as conn:
+            pid = self._me(conn)
+            ex = rules.get(exercise) or {}
+            ref = sets.extension_ref(conn, pid, exercise, int(ex["extension_ref_min_sets"]))
+            person_cm = self._height(conn, pid)
+        result = analysis.analyze(exercise, frames, fps, width, height, ref, person_cm)
+        del frames
+        item = {"exercise": exercise, "reps": result["reps"]}
+        return {
+            "exercise": exercise,
+            "reps": self._present(item)["reps"],
+            "flagged": sum(1 for r in result["reps"] if r["flags"]),
+            "velocity_loss_pct": result["velocity_loss_pct"],
+            "words": rules.words(exercise),
+        }
+
+    @staticmethod
+    def _height(conn: sqlite3.Connection, pid: str) -> float | None:
+        row = conn.execute(
+            "SELECT height_cm FROM diet_people WHERE person_id = ?", (pid,)
+        ).fetchone()
+        return float(row[0]) if row and row[0] else None
+
     def analyze_set(self, body: Any) -> dict[str, Any]:
         """Analyse a set filmed by whoever is using the app (landmarks from the phone). The
         landmarks are only read here: the database gets the per-rep metrics and flags."""
@@ -325,10 +353,7 @@ class WorkoutTools:
             pid = self._me(conn)
             ex = rules.get(exercise) or {}
             ref = sets.extension_ref(conn, pid, exercise, int(ex["extension_ref_min_sets"]))
-            row = conn.execute(
-                "SELECT height_cm FROM diet_people WHERE person_id = ?", (pid,)
-            ).fetchone()
-            person_cm = float(row[0]) if row and row[0] else None
+            person_cm = self._height(conn, pid)
             result = analysis.analyze(exercise, frames, fps, width, height, ref, person_cm)
             del frames
             day = next(

@@ -45,7 +45,8 @@ export function bestSide(frames, joint) {
 
 /**
  * Counts reps as frames arrive. `cfg` is page().analyses[ex].live: {joint, starts, min_travel,
- * min_rep_seconds}. push(frame, w, h) returns {count, rep: true when this frame completed one}.
+ * min_rep_seconds}. push(frame, w, h) returns {count, rep: true when this frame completed one,
+ * angle: the joint's smoothed angle now, null when its points weren't seen}.
  * A rep is start -> turn -> back near the start, with at least min_travel degrees each way.
  */
 export class LiveCounter {
@@ -67,22 +68,25 @@ export class LiveCounter {
     if (this.side !== null) return this.process(frame, w, h);
     // The first second picks the side; then those frames are counted too.
     this.seen.push(frame);
-    if (this.seen.length < SIDE_FRAMES) return { count: this.count, rep: false };
+    if (this.seen.length < SIDE_FRAMES) {
+      return { count: this.count, rep: false, angle: frameAngle(frame, this.joint, bestSide([frame], this.joint), w, h) };
+    }
     this.side = bestSide(this.seen, this.joint);
+    let last = { rep: false, angle: null };
     let rep = false;
-    for (const f of this.seen) rep = this.process(f, w, h).rep || rep;
+    for (const f of this.seen) { last = this.process(f, w, h); rep = last.rep || rep; }
     this.seen = [];
-    return { count: this.count, rep };
+    return { count: this.count, rep, angle: last.angle };
   }
 
   process(frame, w, h) {
     this.i += 1;
     const a = frameAngle(frame, this.joint, this.side, w, h);
-    if (a === null) return { count: this.count, rep: false };
+    if (a === null) return { count: this.count, rep: false, angle: null };
     this.recent.push(this.sign * a);
     if (this.recent.length > SMOOTH) this.recent.shift();
     const v = this.recent.reduce((x, y) => x + y, 0) / this.recent.length;
-    return this.step(v);
+    return { ...this.step(v), angle: this.sign * v };
   }
 
   step(v) {

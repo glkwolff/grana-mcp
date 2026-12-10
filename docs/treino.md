@@ -166,12 +166,17 @@ Na tela de filmar, "📷 Ao vivo: contar em voz alta" abre a câmera em vez de p
 
 1. "Começar" abre a câmera (traseira por padrão; dá para usar a da frente para ver a tela), carrega o detector e dá 5 s para a pessoa ficar em posição. Nesse tempo os quadros só desenham o esqueleto, não contam.
 2. Durante a série, o detector roda a 15 quadros por segundo e o contador do celular (`livecount.js`, sem DOM) fala cada repetição em voz alta (`speechSynthesis`, pt-BR) quando a articulação volta 75% do caminho até o início. A tela fica acesa (`wakeLock`, quando o navegador tem).
-3. "Terminei" fecha a câmera e manda os mesmos 12 pontos por quadro para `POST /api/workout/analyze`, como um vídeo filmado. **O resultado que vale (repetições, alertas, pontos, régua) é o do servidor**; a contagem falada é só para acompanhar. Limite de 2 min (1800 quadros), como no vídeo.
-4. A imagem da câmera não é gravada nem enviada. Não há vídeo para rever nem "vídeo com o desenho" numa série ao vivo; o resto do resultado é igual.
+3. **Na tela, durante a série:**
+   - "✓ te vejo" ou "não vejo o cotovelo/joelho/quadril" (os três pontos da articulação nos últimos ~0,5 s), já na contagem regressiva, para a pessoa ajustar o celular;
+   - o ângulo da articulação agora;
+   - **cada repetição com ✓ ou o alerta, na hora:** depois de cada repetição contada e a cada 3 s, o celular manda os pontos até ali com `preview: true`, e o servidor roda **a mesma análise** (`WorkoutTools.preview_set`) sem gravar nada, sem pontos e sem marcar o dia. Assim não existe regra duplicada no celular, e o número grande usa a contagem do servidor quando ela for maior que a do celular;
+   - os avisos de filmagem do servidor ("celular na diagonal", "filme de lado") assim que aparecem.
+4. "Terminei" fecha a câmera e manda os mesmos 12 pontos por quadro para `POST /api/workout/analyze`, como um vídeo filmado. **O resultado que vale (repetições, alertas, pontos, régua) é o do servidor**; a contagem falada é só para acompanhar. Limite de 2 min (1800 quadros), como no vídeo.
+5. A imagem da câmera não é gravada nem enviada. Não há vídeo para rever nem "vídeo com o desenho" numa série ao vivo; o resto do resultado é igual.
 
 O celular recebe do servidor a articulação e os limites de cada exercício (`page().analyses[ex].live`, de `rules.live`), então os dois contam pelo mesmo critério. `tests/test_workout_live.py` roda o `livecount.js` no node com as mesmas séries sintéticas que o servidor analisa (todas as análises, 15 e 30 fps, repetições rápidas, ruído) e exige o mesmo número de repetições; quando não há node, o teste é pulado.
 
-Correção falada (por exemplo "desça mais") ficou de fora de propósito: os limites dos alertas ainda são chute, e um aviso errado no meio da série atrapalha mais do que ajuda. Entra depois da calibração.
+Uma série recusada pelo servidor agora fica no log do `grana-web` só com o motivo em pt-BR (nunca os pontos), para diagnosticar quando "não aconteceu nada". Correção falada (por exemplo "desça mais") ficou de fora de propósito: os limites dos alertas ainda são chute, e um aviso errado no meio da série atrapalha mais do que ajuda. Entra depois da calibração.
 
 **Não testado em aparelho nem em navegador:** o ambiente de desenvolvimento não tinha navegador. Itens a conferir no celular estão no roteiro (passo 18).
 

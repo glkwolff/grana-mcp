@@ -5,12 +5,17 @@
 // the camera image never leaves the phone and is not kept on it either.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { drawSkeleton } from "./skeleton.js";
-import { LiveCounter } from "./livecount.js";
+import { LiveCounter, bestSide, frameAngle } from "./livecount.js";
 import { loadLandmarker, pick } from "./pose.js";
 
 const FPS = 15; // like a filmed set (docs/treino-spike.md)
 const MAX_FRAMES = 1800; // 2 min, the server's limit
 const COUNTDOWN = 5; // seconds to get into position before counting
+const PREVIEW_MS = 3000; // the server re-reads the set so far this often (and after each rep)
+const SEEN_FRAMES = 8; // the "estou te vendo" light looks at the last ~0.5 s
+const JOINT_WORDS = { elbow: "cotovelo", knee: "joelho", hip: "quadril" };
+// Server messages that only mean "nothing to show yet", not a problem with the filming.
+const NOT_YET = /Não encontrei repetições/;
 
 export function liveSupported() {
   return typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
@@ -31,9 +36,13 @@ function voice() {
   };
 }
 
-export function LiveSet({ pose, cfg, onFrames, onCancel }) {
+export function LiveSet({ pose, cfg, exercise, post, onFrames, onCancel }) {
   const [state, setState] = useState("idle"); // idle | starting | countdown | counting | sending
   const [count, setCount] = useState(0);
+  const [angle, setAngle] = useState(null);
+  const [seen, setSeen] = useState(true);
+  const [live, setLive] = useState(null); // the server's reading of the set so far
+  const [hint, setHint] = useState(""); // the server's filming problem, if any
   const [left, setLeft] = useState(COUNTDOWN);
   const [facing, setFacing] = useState("environment");
   const [error, setError] = useState("");
@@ -56,9 +65,10 @@ export function LiveSet({ pose, cfg, onFrames, onCancel }) {
   useEffect(() => stop, []);
 
   async function start() {
-    setError(""); setState("starting"); setCount(0);
+    setError(""); setState("starting"); setCount(0); setLive(null); setHint(""); setAngle(null);
     say.current("Preparando a câmera"); // also unlocks speech on iOS (needs a tap)
-    const r = { frames: [], counter: new LiveCounter(cfg, FPS), phase: "countdown", last: 0, ts: 0 };
+    const r = { frames: [], counter: new LiveCounter(cfg, FPS), phase: "countdown", last: 0, ts: 0,
+      seenLog: [], previewAt: 0, inflight: false };
     run.current = r;
     try {
       r.stream = await navigator.mediaDevices.getUserMedia({
@@ -112,12 +122,34 @@ export function LiveSet({ pose, cfg, onFrames, onCancel }) {
       g.clearRect(0, 0, c.width, c.height);
       if (points) drawSkeleton(g, points, c.width, c.height);
     }
-    if (r.phase !== "counting") return;
     const frame = points ? points.map((p) => p.map((x) => Math.round(x * 10000) / 10000)) : null;
+    // "Estou te vendo?": the joint's three points, on the side seen best in this frame.
+    const now_seen = frame !== null
+      && frameAngle(frame, cfg.joint, bestSide([frame], cfg.joint), v.videoWidth, v.videoHeight) !== null;
+    r.seenLog.push(now_seen);
+    if (r.seenLog.length > SEEN_FRAMES) r.seenLog.shift();
+    const seenNow = r.seenLog.filter(Boolean).length * 2 >= r.seenLog.length;
+    if (seenNow !== r.seenShown) { r.seenShown = seenNow; setSeen(seenNow); }
+    if (r.phase !== "counting") return;
     r.frames.push(frame);
     const got = r.counter.push(frame, v.videoWidth, v.videoHeight);
+    if (got.angle !== null) setAngle(Math.round(got.angle));
     if (got.rep) { setCount(got.count); say.current(String(got.count)); }
+    if (got.rep || now - r.previewAt > PREVIEW_MS) preview(r, v.videoWidth, v.videoHeight);
     if (r.frames.length >= MAX_FRAMES) finish("Tempo máximo de 2 minutos.");
+  }
+
+  // The same analysis as the final one, on the frames so far, without storing anything: the
+  // screen shows each rep with its alerts while the set goes on.
+  function preview(r, width, height) {
+    if (r.inflight || r.frames.length < FPS || !post) return;
+    r.inflight = true;
+    r.previewAt = performance.now();
+    const frames = r.frames.slice();
+    post("/api/workout/analyze", { exercise, fps: FPS, width, height, frames, preview: true })
+      .then((data) => { if (run.current === r) { setLive(data.preview); setHint(""); } })
+      .catch((e) => { if (run.current === r) setHint(NOT_YET.test(e.message) ? "" : e.message); })
+      .finally(() => { r.inflight = false; });
   }
 
   async function finish(why) {
@@ -147,8 +179,15 @@ export function LiveSet({ pose, cfg, onFrames, onCancel }) {
         <video ref={videoEl} muted playsInline />
         <canvas ref={canvas} />
         {state === "countdown" && <div class="live-big">{left}</div>}
-        {state === "counting" && <div class="live-big">{count}</div>}
+        {state === "counting" && <div class="live-big">{Math.max(count, live?.reps.length || 0)}</div>}
+        {(state === "countdown" || state === "counting") && (
+          <div class={seen ? "live-seen ok" : "live-seen bad"}>
+            {seen ? "✓ te vejo" : `não vejo o ${JOINT_WORDS[cfg.joint]}`}
+            {state === "counting" && angle !== null && seen && <> · {JOINT_WORDS[cfg.joint]} {angle}°</>}
+          </div>
+        )}
       </div>
+      {(state === "countdown" || state === "counting") && <LiveStatus seen={seen} hint={hint} live={live} joint={JOINT_WORDS[cfg.joint]} />}
       {state === "idle" && (
         <>
           <ul class="small muted rules">
@@ -170,6 +209,28 @@ export function LiveSet({ pose, cfg, onFrames, onCancel }) {
       )}
       {state === "sending" && <p>Analisando a série…</p>}
       {busy && <p class="small"><button class="link" onClick={cancel}>cancelar</button></p>}
+    </div>
+  );
+}
+
+// Under the camera, while the set goes on: what is wrong with the filming, if anything, and
+// each rep the server has read so far, newest first, with its alerts.
+function LiveStatus({ seen, hint, live, joint }) {
+  const reps = live?.reps || [];
+  return (
+    <div class="live-status">
+      {!seen && <p class="error">Não estou vendo o seu {joint}. Deixe o celular de lado, mais longe, com o corpo inteiro no quadro e boa luz.</p>}
+      {hint && <p class="error">{hint}</p>}
+      {reps.length === 0 && !hint && <p class="muted small">As repetições aparecem aqui assim que eu reconhecer a primeira.</p>}
+      {reps.length > 0 && (
+        <ol class="live-reps" reversed>
+          {[...reps].reverse().map((r) => (
+            <li key={r.n} class={r.flags.length ? "flag" : "ok"}>
+              <strong>{r.n}</strong> {r.flags.length ? r.flags.map((f) => f.text).join(" ") : "✓ boa"}
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }

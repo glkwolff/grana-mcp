@@ -386,7 +386,7 @@ export function FilmSet({ pose, exercise, name, filming, post, onDone, onClose, 
         </>
       )}
       {step === "live" && (
-        <LiveSet pose={pose} cfg={filming.live} onFrames={sendLive} onCancel={() => setStep("intro")} />
+        <LiveSet pose={pose} cfg={filming.live} exercise={chosen} post={post} onFrames={sendLive} onCancel={() => setStep("intro")} />
       )}
       {step === "working" && (
         <div>

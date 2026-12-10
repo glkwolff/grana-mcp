@@ -375,9 +375,11 @@ def validate(body: Any) -> tuple[str, list[Frame], float, int, int]:
     Raises AnalysisError with a pt-BR message; the message never echoes the data."""
     if not isinstance(body, dict):
         raise AnalysisError("corpo inválido")
-    extra = set(body) - {"exercise", "fps", "width", "height", "frames"}
+    extra = set(body) - {"exercise", "fps", "width", "height", "frames", "preview"}
     if extra:
         raise AnalysisError(f"campos desconhecidos: {', '.join(sorted(extra)[:5])}")
+    if not isinstance(body.get("preview", False), bool):
+        raise AnalysisError("preview: true ou false")
     exercise = body.get("exercise")
     if not isinstance(exercise, str) or rules.get(exercise) is None:
         raise AnalysisError("exercise: exercício sem análise de vídeo")
