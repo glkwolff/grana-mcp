@@ -19,6 +19,7 @@ from grana_mcp.workout import (
     analysis,
     catalog,
     check,
+    measures,
     model,
     plan,
     profile,
@@ -33,18 +34,6 @@ NO_PLAN = "combine um plano no chat"
 BACK_DAYS = 7  # how far back a workout can be marked
 
 
-METRIC_UNITS = {
-    "extension_gap": "graus que faltaram para esticar até a referência",
-    "flexion_gap": "graus que faltaram para dobrar até a profundidade de referência",
-    "shoulder_swing": "graus que o braço foi para a frente no ombro",
-    "trunk_swing": "graus que o tronco balançou",
-    "body_line": "graus que a linha ombro-quadril-tornozelo dobrou (0 = corpo reto)",
-    "thigh_depth": "graus da coxa acima da horizontal no ponto mais baixo (0 = paralela ao chão)",
-    "trunk_lean": "graus do tronco em relação à vertical no ponto mais baixo",
-    "knee_bend": "graus que o joelho dobrou (0 = reto)",
-}
-
-
 def _units(exercise: str) -> dict[str, str]:
     """What each number of a set of ``exercise`` means, for the written report."""
     ex = rules.get(exercise) or {}
@@ -57,7 +46,7 @@ def _units(exercise: str) -> dict[str, str]:
         "extension, flexion": (
             f"{joint} em graus (180 = reto), no ponto mais esticado e no mais dobrado"
         ),
-        **{m: METRIC_UNITS[m] for m in ex.get("metrics", [])},
+        **{m: measures.METRICS[m].unit for m in ex.get("metrics", [])},
         "start, end, base_s, ascent_s, top_s, descent_s": (
             f"segundos; fases na ordem do movimento: base (parado na posição inicial), "
             f"{first} (ascent_s), {turn} (top_s), {second} (descent_s)"
